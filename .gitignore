@@ -1,0 +1,45 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# PyInstaller (scripts/build_exe.bat)
+build/
+dist/
+*.spec
+
+# Native WinUI settings companion
+.build/
+ui/**/bin/
+ui/**/obj/
+
+# Diagnostics and logs (written to %APPDATA%\FnthinkBattery, but just in case)
+*.log
+diagnostics.txt
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Generated exe icon (tools/make_icon.py)
+fnthink.ico
+
+# release notes extracted by the workflow
+release_notes.md
+
+# Generated version resource (tools/make_version.py)
+version_info.txt
+/agents_memory
+
+# Portable mode (portable.txt): the app keeps its data next to itself
+portable.txt
+config.json
+history.json
+status.json
+notification_icon.png
+
+# The old changelog stopped at 1.0.1; updatelog.md is the tracked log from 1.0.0 on
+CHANGELOG.md
