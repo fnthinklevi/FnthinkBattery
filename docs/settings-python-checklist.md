@@ -120,10 +120,10 @@
 
 | PR | 内容 | 状态 |
 |---|---|---|
-| PR1 | `fnthink/settings/` 包骨架：`protocol.py`、`window_state.py`、`theme.py`、`window.py`、`app.py`；`--settings` 入口 | 已推送，PR #1 待评审 |
-| PR2 | 控件库 A5 + 六页 A6–A11；Iconify 浏览器与 80 px 预览 | 已推送（`feat/settings-python-pages`），待开 PR |
+| PR1 | `fnthink/settings/` 包骨架：`protocol.py`、`window_state.py`、`theme.py`、`window.py`、`app.py`；`--settings` 入口 | 已随 PR #3 合并 |
+| PR2 | 控件库 A5 + 六页 A6–A11；Iconify 浏览器与 80 px 预览 | 已随 PR #3 合并 |
 | PR3 | 效果层 A3 + 无障碍 A12 | DWM 效果、fade、高对比度、焦点环与键盘导航已实现；阴影/交叉淡入等待后续打磨 |
-| PR4 | 接线与删除 C#（B2–B6、C1–C6、D1–D4） | 已完成主体并推送（`feat/settings-python-cutover`）：设置始终走 Python，C# 工程/构建/打包与 CI 引用已删除；冻结包已用 Tk 8.6 构建并通过设置窗口冒烟 |
+| PR4 | 接线与删除 C#（B2–B6、C1–C6、D1–D4） | 已随 PR #3 合并：设置始终走 Python，C# 工程/构建/打包与 CI 引用已删除；冻结包已用 Tk 8.6 构建并通过设置窗口冒烟 |
 | PR5 | 打包瘦身与发布验收（D5–D6） | 进行中：纯 Python + Tk 解包 43.01 MB / 1,044 文件，安装包 21.13 MB（目标线已达成）；版本号已改为 1.1.0，未签名安装包已验证，签名与发布验收待 SignPath |
 
 PR1 的验收口径：`--settings` 由 `fnthink.settings` 绘制，协议握手、`visibility`、`shutdown`、窗口状态回写与 12 字段格式均有单测覆盖。
