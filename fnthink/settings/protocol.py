@@ -99,10 +99,26 @@ def _open_standard(handle_id: int, mode: str):
         return None
 
 
+def _utf8_stream(stream, handle_id: int, mode: str):
+    """Use UTF-8 on a standard stream, whatever Windows chose for its console.
+
+    PyInstaller's windowed bootloader can leave sys.stdin/sys.stdout as text
+    wrappers with the ANSI code page. The parent always writes and reads UTF-8
+    JSON Lines, so re-encode those wrappers before the first read or write.
+    """
+    if stream is not None:
+        try:
+            stream.reconfigure(encoding="utf-8", errors="strict", newline="")
+            return stream
+        except (AttributeError, OSError, ValueError):
+            pass
+    return _open_standard(handle_id, mode)
+
+
 def standard_streams():
-    """The protocol streams, rebuilt from the OS handles when Python dropped them."""
-    reader = sys.stdin if sys.stdin is not None else _open_standard(-10, "r")
-    writer = sys.stdout if sys.stdout is not None else _open_standard(-11, "w")
+    """The protocol streams, always decoded and encoded as UTF-8."""
+    reader = _utf8_stream(sys.stdin, -10, "r")
+    writer = _utf8_stream(sys.stdout, -11, "w")
     return reader, writer
 
 

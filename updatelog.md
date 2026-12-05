@@ -18,6 +18,8 @@ Earlier entries, from before the FnthinkBattery naming, stay in CHANGELOG.md.
 - Opening Settings no longer crashes when a Windows device name contains an
   unpaired UTF-16 surrogate. The settings transport replaces the malformed
   character with U+FFFD before it crosses the JSON Lines pipe.
+- Settings text is always decoded as UTF-8 in the windowed build, so localized
+  labels no longer appear as mojibake on systems with an ANSI code page.
 
 ## [1.1.0] - 2026-12-05
 

@@ -151,6 +151,18 @@ class StreamTests(unittest.TestCase):
         with mock.patch.object(protocol.sys, "platform", "linux"):
             self.assertIsNone(protocol._open_standard(-10, "r"))
 
+    def test_standard_streams_reconfigure_windows_text_to_utf8(self):
+        source = io.BytesIO("设置\n".encode("utf-8"))
+        sink = io.BytesIO()
+        stdin = io.TextIOWrapper(source, encoding="cp936")
+        stdout = io.TextIOWrapper(sink, encoding="cp936")
+        with mock.patch.object(protocol.sys, "stdin", stdin), \
+                mock.patch.object(protocol.sys, "stdout", stdout):
+            reader, writer = protocol.standard_streams()
+        self.assertEqual(reader.encoding.lower(), "utf-8")
+        self.assertEqual(writer.encoding.lower(), "utf-8")
+        self.assertEqual(reader.readline(), "设置\n")
+
 
 class PollTests(unittest.TestCase):
     def test_poll_is_non_blocking_and_empty_returns_none(self):
