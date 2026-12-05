@@ -83,8 +83,6 @@ jobs:
           python tools/make_version.py version_info.txt
           python tools/build_exe.py
 
-          retention-days: 90
-
       - name: Zip the FnthinkBattery folder
         id: zip
         shell: pwsh
@@ -116,6 +114,7 @@ jobs:
             dist/FnthinkBattery
             ${{ steps.zip.outputs.zip }}
             ${{ steps.setup.outputs.setup }}
+          if-no-files-found: error
   publish:
     # A fresh runner receives files only. No project checkout, install or build
     # step can access the release-write token. Manual runs only create artifacts.
@@ -311,10 +310,8 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tools/make_version.py version_info.txt
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tools/build_exe.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          retention-days: 90
       - name: Extract verified pinned Inno compiler
         id: compiler
         run: |

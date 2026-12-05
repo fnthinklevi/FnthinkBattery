@@ -57,8 +57,6 @@ jobs:
           python tools/make_version.py version_info.txt
           python tools/build_exe.py --channel pre-release
 
-          retention-days: 90
-
       - name: Zip, installer and notes
         id: package
         shell: pwsh
