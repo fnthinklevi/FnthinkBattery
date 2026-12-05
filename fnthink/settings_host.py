@@ -15,6 +15,7 @@ import time
 import uuid
 
 from . import i18n
+from .settings.protocol import sanitize
 
 log = logging.getLogger("fnthink_battery")
 MAX_MESSAGE = 4 * 1024 * 1024
@@ -55,18 +56,19 @@ def allow_companion_foreground(process_id):
 
 
 def encode_message(message):
+    message = sanitize(message)
     return json.dumps(message, ensure_ascii=False, allow_nan=False, separators=(",", ":")) + "\n"
 
 
 def decode_message(line):
-    if len(line.encode("utf-8")) > MAX_MESSAGE:
+    if len(line.encode("utf-8", "surrogatepass")) > MAX_MESSAGE:
         raise ValueError("settings message too large")
     def invalid(value):
         raise ValueError("invalid JSON number")
     message = json.loads(line, parse_constant=invalid)
     if not isinstance(message, dict) or not isinstance(message.get("type"), str):
         raise ValueError("invalid settings message")
-    return message
+    return sanitize(message)
 
 
 @dataclass

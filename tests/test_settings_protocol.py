@@ -16,6 +16,20 @@ class EncodeTests(unittest.TestCase):
         message = {"type": "state", "labels": {"settings.title": "设置"}}
         self.assertEqual(decode(encode(message)), message)
 
+    def test_unpaired_surrogate_is_replaced_on_encode(self):
+        wire = encode({"type": "state", "name": "Mouse\udcaf"})
+        wire.encode("utf-8")
+        self.assertEqual(json.loads(wire)["name"], "Mouse\ufffd")
+
+    def test_unpaired_surrogate_is_replaced_on_decode(self):
+        line = json.dumps({"type": "state", "name": "Mouse\udcaf"}, ensure_ascii=False)
+        self.assertEqual(decode(line)["name"], "Mouse\ufffd")
+
+    def test_oversized_message_with_surrogate_is_rejected_without_crashing(self):
+        line = '{"type":"state","pad":"' + "\udcaf" * MAX_MESSAGE + '"}'
+        with self.assertRaises(ProtocolError):
+            decode(line)
+
     def test_one_message_per_line(self):
         self.assertEqual(encode({"type": "hello"}).count("\n"), 1)
         self.assertTrue(encode({"type": "hello"}).endswith("\n"))
