@@ -1,17 +1,28 @@
 """Installer scope guardrails plus an opt-in compiled Pascal process fixture."""
 import os
 from pathlib import Path
+import re
 import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import verify_installer_safety as safety
+from fnthink import i18n
 
 
 class InstallerSafetyTests(unittest.TestCase):
     def setUp(self):
         self.source = safety.SCRIPT.read_text(encoding="utf-8")
         self.contract = safety.source_contract(self.source)
+
+    def test_installer_offers_every_application_language_before_install(self):
+        self.assertIn("ShowLanguageDialog=yes", self.source)
+        languages = re.findall(r'^Name:\s*"([^"]+)";\s*MessagesFile:', self.source, re.MULTILINE)
+        expected = {code.replace("-", "_") for code in i18n.LANGUAGES}
+        self.assertEqual(set(languages), expected)
+        self.assertEqual(len(languages), len(expected))
+        for relative in re.findall(r'MessagesFile:\s*"languages\\([^"]+)"', self.source):
+            self.assertTrue((safety.SCRIPT.parent / "languages" / relative).is_file(), relative)
 
     def test_production_source_preserves_untracked_root_data(self):
         self.assertEqual(self.contract["deletions"],

@@ -26,6 +26,22 @@
 #define AppExe "FnthinkBattery.exe"
 #define RunKey "Software\Microsoft\Windows\CurrentVersion\Run"
 
+[Languages]
+; Keep this list in sync with fnthink/i18n.py LANGUAGES. Inno ships most of
+; these; Chinese needs the vendored official translations and Kazakh is an
+; unofficial Inno translation. The language dialog is the first wizard page.
+Name: "en"; MessagesFile: "compiler:Default.isl"
+Name: "zh_CN"; MessagesFile: "languages\ChineseSimplified.isl"
+Name: "zh_TW"; MessagesFile: "languages\ChineseTraditional.isl"
+Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
+Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
+Name: "pt"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
+Name: "pl"; MessagesFile: "compiler:Languages\Polish.isl"
+Name: "ja"; MessagesFile: "compiler:Languages\Japanese.isl"
+Name: "kk"; MessagesFile: "languages\Kazakh.islu"
+Name: "uk"; MessagesFile: "compiler:Languages\Ukrainian.isl"
+Name: "ru"; MessagesFile: "compiler:Languages\Russian.isl"
+
 [Setup]
 ; Never change AppId: it is how setup finds an existing install to upgrade.
 AppId={{1E3A3904-9F39-4150-82EA-25D23968E2D6}
@@ -54,6 +70,9 @@ ArchitecturesInstallIn64BitMode=x64compatible
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
+; Ask for the installer language before the welcome page. The selected
+; language applies to the whole wizard, including the uninstaller.
+ShowLanguageDialog=yes
 ; The tray app is closed by PrepareToInstall below; Restart Manager is not needed.
 CloseApplications=no
 #ifdef SignedUninstallerCache
@@ -72,8 +91,21 @@ SignedUninstallerDir={#SignedUninstallerCache}
 #endif
 
 [Tasks]
-Name: "autostart"; Description: "Start FnthinkBattery when I sign in to Windows"
+Name: "autostart"; Description: "{cm:autostart}"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
+
+[CustomMessages]
+en.autostart=Start FnthinkBattery when I sign in to Windows
+zh_CN.autostart=登录 Windows 时启动 FnthinkBattery
+zh_TW.autostart=登入 Windows 時啟動 FnthinkBattery
+fr.autostart=Démarrer FnthinkBattery à l'ouverture de Windows
+es.autostart=Iniciar FnthinkBattery al iniciar sesión en Windows
+pt.autostart=Iniciar o FnthinkBattery ao entrar no Windows
+pl.autostart=Uruchamiaj FnthinkBattery po zalogowaniu do Windows
+ja.autostart=Windows へのサインイン時に FnthinkBattery を起動する
+kk.autostart=Windows-қа кірген кезде FnthinkBattery іске қосу
+uk.autostart=Запускати FnthinkBattery під час входу в Windows
+ru.autostart=Запускать FnthinkBattery при входе в Windows
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
