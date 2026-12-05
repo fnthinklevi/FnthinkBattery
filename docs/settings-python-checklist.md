@@ -34,10 +34,10 @@
 | A4 | `protocol.py` | JSON Lines 客户端：`hello`/`welcome`/`state`/`show`/`navigate`/`preview`/`catalog`/`command`/`visibility`/`closing`/`shutdown` | 2d |
 | A5 | `widgets/` | card、toggle、combo、scroll frame、expander、slider/numberbox、infobar、text/icon button | 8d |
 | A6 | `pages/general.py` | 自启动、语言、显示位置（托盘/任务栏）、合并图标 | 1d |
-| A7 | `pages/devices.py` | 设备列表与选择、重命名/重置、显示与隐藏、低电量阈值、控制器 logo 与品牌色、图标入口 | 7d |
+| A7 | `pages/devices.py` | 设备列表与选择、重命名/重置、显示与隐藏、低电量阈值、控制器 logo 与品牌色、图标入口（含本地 SVG/PNG/ICO 导入） | 7d |
 | A8 | `pages/icons.py` | 百分比/图标/仅圆环、圆环粗细、Iconify 搜索（50/页）、双尺寸预览、应用/恢复默认、许可列表 | 6d |
 | A9 | `pages/notifications.py` | 提醒开关、声音、全屏静音 | 2d |
-| A10 | `pages/advanced.py` | provider 家族开关、PlayStation 完整模式、状态文件、数据目录、重置（不做"实验"分组标题） | 2d |
+| A10 | `pages/advanced.py` | provider 家族开关、状态文件、数据目录、重置（不做"实验"分组标题与 `playstation_full_mode` 开关） | 2d |
 | A11 | `pages/about.py` | 版本、检查更新、致谢、许可、字体说明（不做 What's new 入口） | 1d |
 | A12 | `uia.py` | 无障碍桥（方案见 §8 G1） | 3d |
 
@@ -89,7 +89,7 @@
 
 | PR | 内容 | 对应阶段 |
 |---|---|---|
-| PR1 | A1、A2、A4 + B1 骨架，`FNTHINKBATTERY_SETTINGS_PY=1` 可跑空窗口 | Stage 0 |
+| PR1 | A1、A2、A4 + B1 骨架，`--settings` 可跑空窗口 | Stage 0 |
 | PR2 | A5 控件库 + A6–A11 六页 | Stage 1–2 |
 | PR3 | A3 效果层补完 + A12 无障碍 | Stage 3 |
 | PR4 | B2–B6、C1–C6、D1–D4（删除 C#，单独 PR 便于回滚） | Stage 4 |
@@ -120,12 +120,12 @@
 
 | PR | 内容 | 状态 |
 |---|---|---|
-| PR1 | `fnthink/settings/` 包骨架：`protocol.py`、`window_state.py`、`theme.py`、`window.py`、`app.py`；`--settings` 入口；`FNTHINKBATTERY_SETTINGS_PY=1` 开关 | 已推送，PR #1 待评审 |
-| PR2 | 控件库 A5 + 六页 A6–A11 | 已实现并提交，待推 PR |
+| PR1 | `fnthink/settings/` 包骨架：`protocol.py`、`window_state.py`、`theme.py`、`window.py`、`app.py`；`--settings` 入口 | 已推送，PR #1 待评审 |
+| PR2 | 控件库 A5 + 六页 A6–A11；Iconify 浏览器与 80 px 预览 | 已推送（`feat/settings-python-pages`），待开 PR |
 | PR3 | 效果层 A3 + 无障碍 A12 | DWM 效果、fade、高对比度、焦点环与键盘导航已实现；阴影/交叉淡入等待后续打磨 |
-| PR4 | 接线与删除 C#（B2–B6、C1–C6、D1–D4） | 进行中：设置默认走 Python、C# 工程/构建/打包与 CI 引用已删除 |
-| PR5 | 打包瘦身与发布验收（D5–D6） | 未开始 |
+| PR4 | 接线与删除 C#（B2–B6、C1–C6、D1–D4） | 已完成主体并推送（`feat/settings-python-cutover`）：设置始终走 Python，C# 工程/构建/打包与 CI 引用已删除；冻结包已用 Tk 8.6 构建并通过设置窗口冒烟 |
+| PR5 | 打包瘦身与发布验收（D5–D6） | 进行中：纯 Python + Tk 解压实测 42.98 MB / 1,044 文件；本地自定义图标导入已落地，发布签名与体积验收待完成 |
 
 PR1 的验收口径：`--settings` 由 `fnthink.settings` 绘制，协议握手、`visibility`、`shutdown`、窗口状态回写与 12 字段格式均有单测覆盖。
-PR4 删除开关后不再保留 C# 回退；若需回滚，按 PR 粒度回退提交即可。
+PR4 删除开关后不再保留 C# 回退；若需回滚，按 PR 粒度回退提交即可。构建脚本在 Analysis 前调用 `verify_tk()`，拒绝没有 Tcl/Tk 数据的解释器，避免再次产出无法打开设置窗口的包。
 

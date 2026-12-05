@@ -7,6 +7,12 @@ Earlier entries, from before the FnthinkBattery naming, stay in CHANGELOG.md.
 
 ## [Unreleased]
 
+### Added
+
+- Devices can import a local SVG, PNG or ICO as a device icon. The file is
+  validated and normalised to the same 1024 px tray master as the Iconify
+  catalogue, stored in the data directory, and restored offline.
+
 ### Changed
 
 - The bundled Iconify catalogue is curated: 24 collections with 99,843 names
