@@ -51,13 +51,13 @@ def _normalise_png(data: bytes, *, ico: bool = False) -> bytes:
                     source.size = max(sizes, key=lambda item: item[0] * item[1])
             if not ico and getattr(source, 'n_frames', 1) != 1:
                 raise IconImportError('Animated images are not supported. Choose a still icon.')
+            if source.width < 1 or source.height < 1 or source.width > 8192 or source.height > 8192:
+                raise IconImportError('The image dimensions are not supported.')
             image = ImageOps.exif_transpose(source).convert('RGBA')
     except IconImportError:
         raise
-    except (UnidentifiedImageError, OSError, ValueError) as exc:
+    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError) as exc:
         raise IconImportError('The image cannot be read as a PNG or ICO file.') from exc
-    if image.width < 1 or image.height < 1 or image.width > 8192 or image.height > 8192:
-        raise IconImportError('The image dimensions are not supported.')
     alpha = image.getchannel('A')
     bounds = alpha.getbbox()
     if bounds is None:
