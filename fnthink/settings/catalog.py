@@ -141,7 +141,7 @@ class IconCatalog(tk.Frame):
         self.apply_button.configure(state="disabled")
 
         self._refresh_current()
-        self.expander.toggle()  # start collapsed like the WinUI expander
+        self.expander.toggle()  # start collapsed
 
     def _wheel(self, event) -> None:
         self.canvas.yview_scroll(int(-event.delta / 120), "units")
