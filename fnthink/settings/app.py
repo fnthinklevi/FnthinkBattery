@@ -56,6 +56,7 @@ class SettingsApp:
             state=initial,
             palette=theme.palette(theme.is_light_theme()),
             labels=payload.get("labels") if isinstance(payload.get("labels"), dict) else {},
+            client=client,
             on_close=self._on_close,
             on_page=self._on_page,
         )
@@ -95,16 +96,26 @@ class SettingsApp:
             self.root.deiconify()
             self.root.lift()
             self.root.focus_force()
+            device = message.get("deviceKey")
+            if isinstance(device, str) and device:
+                self.window.selected_device_key = device
             page = message.get("page")
             if isinstance(page, str) and page:
                 self.window.show_page(page, notify=False)
+            self.window.apply_model(self.client.state)
             request = message.get("requestId")
             self.client.visibility(True, request if isinstance(request, int) else None)
         elif kind == "state":
             self.client.state = message
-            labels = message.get("labels")
-            if isinstance(labels, dict):
-                self.window.set_labels(labels)
+            self.window.apply_model(message)
+        elif kind == "result":
+            if not message.get("ok"):
+                text = message.get("message") or message.get("errorCode") or ""
+                self.window.show_error(str(text))
+        elif kind == "catalog":
+            self.window.handle_catalog(message)
+        elif kind == "preview":
+            self.window.handle_preview(message)
         elif kind == "shutdown":
             self._shutdown()
         elif kind == "transportClosed":

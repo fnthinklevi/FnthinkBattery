@@ -1,7 +1,6 @@
 """The settings window shell: chrome, rail and page host.
 
-Stage 0 keeps the visual work deliberately thin. Every interactive element is a
-real tkinter widget (Button, Label, Frame, Canvas), not an item painted on one
+Every interactive element is a real tkinter widget, not an item painted on one
 shared canvas, so a later MSAA bridge has an HWND to attach to.
 
 The window is frameless and owns its own move, resize and maximise behaviour;
@@ -12,20 +11,37 @@ from __future__ import annotations
 import tkinter as tk
 from tkinter import font as tkfont
 
-from . import theme
+from . import dialogs, effects, theme
+from .pages.about import AboutPage
+from .pages.advanced import AdvancedPage
+from .pages.base import PageContext
+from .pages.general import GeneralPage
+from .pages.icons import IconsPage
+from .pages.devices import DevicesPage
+from .pages.notifications import NotificationsPage
 from .window_state import WindowState
 
 PAGE_ORDER = ("general", "devices", "icons", "notifications", "advanced", "about")
+PAGE_CLASSES = {
+    "general": GeneralPage,
+    "devices": DevicesPage,
+    "icons": IconsPage,
+    "notifications": NotificationsPage,
+    "advanced": AdvancedPage,
+    "about": AboutPage,
+}
 RESIZE_BORDER = 6
 
 
 class SettingsWindow:
     def __init__(self, root: tk.Tk, state: WindowState, palette: theme.Palette,
-                 labels: dict, on_close, on_page):
+                 labels: dict, client, on_close, on_page):
         self.root = root
         self.state = state
         self.palette = palette
         self.labels = labels
+        self.client = client
+        self.model = client.state or {}
         self.on_close = on_close
         self.on_page = on_page
         self.hwnd = 0
@@ -35,8 +51,10 @@ class SettingsWindow:
         self._restore_rect = None
         self._drag = None
         self._resize = None
-        self._current_page = state.page
-        self._page_frames: dict[str, tk.Frame] = {}
+        self._current_page = state.page if state.page in PAGE_ORDER else "general"
+        self._language = self.model.get("language")
+        self.selected_device_key = self.model.get("selectedDeviceKey")
+        self.pages: dict[str, object] = {}
         self._rail_buttons: dict[str, tk.Button] = {}
 
         root.withdraw()
@@ -48,14 +66,22 @@ class SettingsWindow:
         root.update_idletasks()
         self.hwnd = int(root.winfo_id())
         self.scale = max(1.0, theme.dpi_for_window(self.hwnd) / 96.0)
+        effects.apply_window_effects(self.hwnd, palette)
         self.font_family = self._pick_font()
-        self._fonts = self._make_fonts()
+        self.fonts = self._make_fonts()
         self._build()
         self._place_initial()
         self._bind_chrome()
+        self.apply_model()
         root.deiconify()
+        self._fade_cancel = effects.fade_in(root)
+        root.bind("<Destroy>", self._root_destroyed, add="+")
         root.lift()
         root.focus_force()
+
+    def _root_destroyed(self, event) -> None:
+        if event.widget is self.root and getattr(self, "_fade_cancel", None) is not None:
+            self._fade_cancel()
 
     # ---------------- construction
 
@@ -73,6 +99,7 @@ class SettingsWindow:
             "head": tkfont.Font(self.root, family=self.font_family, size=px(theme.FONT_HEAD), weight="bold"),
             "text": tkfont.Font(self.root, family=self.font_family, size=px(theme.FONT_TEXT)),
             "label": tkfont.Font(self.root, family=self.font_family, size=px(theme.FONT_LABEL)),
+            "small": tkfont.Font(self.root, family=self.font_family, size=px(theme.FONT_SMALL)),
         }
 
     def _build(self) -> None:
@@ -83,8 +110,8 @@ class SettingsWindow:
         self.titlebar.pack(side="top", fill="x")
         self.titlebar.pack_propagate(False)
 
-        self.title_label = tk.Label(self.titlebar, text=self._t("settings.title", "Settings"),
-                                    bg=p.base, fg=p.text, font=self._fonts["head"], anchor="w")
+        self.title_label = tk.Label(self.titlebar, text=self.text("settings.title", "Settings"),
+                                    bg=p.base, fg=p.text, font=self.fonts["head"], anchor="w")
         self.title_label.pack(side="left", padx=(px(theme.PAD), 0))
 
         for glyph, command, name in (("\u2715", self.close, "close"),
@@ -93,7 +120,9 @@ class SettingsWindow:
             button = tk.Button(self.titlebar, text=glyph, command=command, name=name,
                                bg=p.base, fg=p.text, activebackground=p.surface_hover,
                                activeforeground=p.text, bd=0, relief="flat",
-                               font=self._fonts["label"], width=3, cursor="hand2")
+                               font=self.fonts["label"], width=3, cursor="hand2",
+                               takefocus=True, highlightthickness=px(1),
+                               highlightbackground=p.base, highlightcolor=p.accent)
             button.pack(side="right", padx=(0, px(4)), pady=px(8))
 
         body = tk.Frame(self.root, bg=p.base)
@@ -107,21 +136,13 @@ class SettingsWindow:
         self.content.pack(side="left", fill="both", expand=True, padx=(0, px(theme.PAD)))
 
         for page in PAGE_ORDER:
-            frame = tk.Frame(self.content, bg=p.base)
-            heading = tk.Label(frame, text=self._t("settings." + _PAGE_TITLE_KEY[page], page.title()),
-                               bg=p.base, fg=p.text, font=self._fonts["title"], anchor="w")
-            heading.pack(fill="x", pady=(px(12), px(4)))
-            hint = tk.Label(frame, text="Page content arrives in Stage 2.", bg=p.base,
-                            fg=p.muted, font=self._fonts["text"], anchor="w")
-            hint.pack(fill="x")
-            self._page_frames[page] = frame
-
-            button = tk.Button(self.rail, text=self._t("settings." + _PAGE_TITLE_KEY[page], page.title()),
+            button = tk.Button(self.rail, text=self.text("settings." + page, page.title()),
                                command=lambda name=page: self.show_page(name),
                                bg=p.base, fg=p.text, activebackground=p.surface_hover,
                                activeforeground=p.text, bd=0, relief="flat", anchor="w",
-                               padx=px(theme.PAD), pady=px(10), font=self._fonts["text"],
-                               cursor="hand2")
+                               padx=px(theme.PAD), pady=px(10), font=self.fonts["text"],
+                               cursor="hand2", takefocus=True, highlightthickness=px(1),
+                               highlightbackground=p.base, highlightcolor=p.accent)
             button.pack(fill="x", padx=px(8), pady=px(2))
             self._rail_buttons[page] = button
 
@@ -152,6 +173,18 @@ class SettingsWindow:
         self.root.bind("<Button-1>", self._resize_start, add="+")
         self.root.bind("<B1-Motion>", self._resize_move, add="+")
         self.root.bind("<ButtonRelease-1>", self._resize_end, add="+")
+        self.root.bind("<Control-Tab>", lambda _event: self._cycle_page(1))
+        self.root.bind("<Control-Shift-Tab>", lambda _event: self._cycle_page(-1))
+        self.root.bind("<Alt-F4>", lambda _event: self.close())
+
+    def _cycle_page(self, step: int) -> str:
+        index = PAGE_ORDER.index(self._current_page) if self._current_page in PAGE_ORDER else 0
+        target = PAGE_ORDER[(index + step) % len(PAGE_ORDER)]
+        self.show_page(target)
+        button = self._rail_buttons.get(target)
+        if button is not None:
+            button.focus_set()
+        return "break"
 
     def _drag_start(self, event) -> None:
         if self.maximized:
@@ -243,27 +276,95 @@ class SettingsWindow:
     # ---------------- pages
 
     def show_page(self, page: str, notify: bool = True) -> None:
-        if page not in self._page_frames:
+        if page not in PAGE_CLASSES:
             page = "general"
-        for name, frame in self._page_frames.items():
-            frame.pack_forget()
-        self._page_frames[page].pack(fill="both", expand=True)
+        if page not in self.pages:
+            self.pages[page] = PAGE_CLASSES[page](PageContext(self, self.content))
+        previous = self.pages.get(self._current_page)
+        if previous is not None and self._current_page != page:
+            previous.on_hide()
+        for name, created in self.pages.items():
+            created.frame.pack_forget()
+        self.pages[page].frame.pack(fill="both", expand=True)
         for name, button in self._rail_buttons.items():
             button.configure(bg=self.palette.selected if name == page else self.palette.base)
         self._current_page = page
+        if self.model:
+            self.pages[page].apply(self.model)
         if notify:
             self.on_page(page)
 
-    def set_labels(self, labels: dict) -> None:
-        """The backend's translated strings arrive with the state message."""
-        self.labels = labels
-        self.title_label.configure(text=self._t("settings.title", "Settings"))
-        for page, button in self._rail_buttons.items():
-            button.configure(text=self._t("settings." + _PAGE_TITLE_KEY[page], page.title()))
+    def apply_model(self, state: dict | None = None) -> None:
+        """Re-render from a backend state message without rebuilding the window."""
+        if state is not None:
+            self.model = state
+        if not self.model:
+            return
+        language = self.model.get("language")
+        if self._language and language and language != self._language:
+            self._rebuild_pages()
+        self._language = language or self._language
+        labels = self.model.get("labels")
+        if isinstance(labels, dict):
+            self.labels = labels
+        selected = self.model.get("selectedDeviceKey")
+        if isinstance(selected, str) and selected:
+            self.selected_device_key = selected
+        self._refresh_texts()
+        for page in self.pages.values():
+            page.apply(self.model)
+        if self._current_page not in self.pages:
+            self.show_page(self._current_page, notify=False)
 
-    def _t(self, key: str, fallback: str) -> str:
+    def _rebuild_pages(self) -> None:
+        for page in list(self.pages.values()):
+            page.frame.destroy()
+        self.pages.clear()
+        self.show_page(self._current_page, notify=False)
+
+    def _refresh_texts(self) -> None:
+        self.title_label.configure(text=self.text("settings.title", "Settings"))
+        for page, button in self._rail_buttons.items():
+            button.configure(text=self.text("settings." + page, page.title()))
+
+    def show_error(self, message: str) -> None:
+        page = self.pages.get(self._current_page)
+        if page is not None:
+            page.show_error(message)
+
+    def show_licenses(self, attributions) -> None:
+        text = self.text("settings.fonts", "Interface fonts") + "\nLucide · ISC / MIT\n\n" + dialogs.license_text(
+            attributions, self.text("settings.iconify_no_licenses", "No downloaded icon licenses yet."))
+        dialogs.show_text(self.root, self.text("settings.iconify_licenses", "Authors and licenses"), text,
+                          self.palette, self.fonts, self.scale, self.text("settings.close", "Close"))
+
+    def show_notices(self, text: str) -> None:
+        dialogs.show_text(self.root, self.text("settings.iconify_licenses", "Authors and licenses"), text,
+                          self.palette, self.fonts, self.scale, self.text("settings.close", "Close"))
+
+    def handle_catalog(self, message: dict) -> None:
+        if message.get("action") == "licenses" and not message.get("errorCode"):
+            self.show_licenses(message.get("attributions"))
+            return
+        for name in ("devices", "icons"):
+            page = self.pages.get(name)
+            catalog = getattr(page, "icon_catalog", None) or getattr(page, "catalog", None)
+            if catalog is not None:
+                catalog.handle(message)
+                return
+
+    def handle_preview(self, message: dict) -> None:
+        for name in ("devices", "icons"):
+            page = self.pages.get(name)
+            handler = getattr(page, "handle_preview", None)
+            if handler is not None:
+                handler(message)
+
+    def text(self, key: str, fallback: str | None = None) -> str:
         value = self.labels.get(key) if isinstance(self.labels, dict) else None
-        return value if isinstance(value, str) and value else fallback
+        if isinstance(value, str) and value:
+            return value
+        return fallback if fallback is not None else key
 
     # ---------------- lifecycle
 
@@ -281,13 +382,14 @@ class SettingsWindow:
             width = round(self.root.winfo_width() / self.scale)
             height = round(self.root.winfo_height() / self.scale)
             x, y = self.root.winfo_x(), self.root.winfo_y()
+        selected = self.selected_device_key if isinstance(self.selected_device_key, str) else None
         return WindowState(
             width=max(320, min(16384, width)), height=max(240, min(16384, height)),
             rail_expanded=True,
             x=x, y=y,
             dpi=round(self.scale * 96), monitor=geometry.monitor,
             maximized=self.maximized, page=self._current_page,
-            selected_device_key=geometry.selected_device_key,
+            selected_device_key=selected,
             scroll_offset=geometry.scroll_offset,
             expanded_cards=geometry.expanded_cards,
         )
@@ -295,13 +397,3 @@ class SettingsWindow:
     def close(self) -> None:
         self.on_close(self.snapshot())
         self.root.destroy()
-
-
-_PAGE_TITLE_KEY = {
-    "general": "general",
-    "devices": "devices",
-    "icons": "icons",
-    "notifications": "notifications",
-    "advanced": "advanced",
-    "about": "about",
-}

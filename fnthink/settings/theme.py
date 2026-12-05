@@ -32,6 +32,7 @@ class Palette:
     link: str
     selected: str
     danger: str
+    light: bool = False
 
 
 DARK = Palette(
@@ -64,6 +65,7 @@ LIGHT = Palette(
     link="#005fb8",
     selected="#ebebeb",
     danger="#c42b1c",
+    light=True,
 )
 
 # Metrics at 100 %; the window multiplies them by the monitor scale.
@@ -111,21 +113,77 @@ def windows_accent() -> tuple[int, int, int]:
         return DEFAULT_ACCENT
 
 
+class _HighContrast(ctypes.Structure):
+    _fields_ = [("cbSize", ctypes.c_uint), ("dwFlags", ctypes.c_uint),
+                ("lpszDefaultScheme", ctypes.c_wchar_p)]
+
+
+def high_contrast() -> bool:
+    """Whether Windows high-contrast mode is on right now."""
+    if sys.platform != "win32":
+        return False
+    try:
+        info = _HighContrast()
+        info.cbSize = ctypes.sizeof(info)
+        if not ctypes.windll.user32.SystemParametersInfoW(0x0042, info.cbSize,
+                                                        ctypes.byref(info), 0):
+            return False
+        return bool(info.dwFlags & 0x00000001)
+    except (AttributeError, OSError):
+        return False
+
+
+def _system_colour(index: int) -> str:
+    value = int(ctypes.windll.user32.GetSysColor(index)) & 0xFFFFFF
+    return "#%02x%02x%02x" % (value & 0xFF, (value >> 8) & 0xFF, (value >> 16) & 0xFF)
+
+
+def high_contrast_palette() -> Palette | None:
+    """A palette taken verbatim from the active Windows high-contrast scheme."""
+    if not high_contrast():
+        return None
+    base = _system_colour(5)
+    text = _system_colour(8)
+    highlight = _system_colour(13)
+    highlight_text = _system_colour(14)
+    face = _system_colour(15)
+    shadow = _system_colour(16)
+    gray = _system_colour(17)
+    return Palette(
+        base=base, surface=base, surface_hover=face, surface_pressed=shadow,
+        text=text, muted=gray, line=shadow, accent=highlight, accent_hover=highlight,
+        on_accent=highlight_text, link=highlight, selected=face, danger=highlight_text,
+        light=_luminance_hex(base) > 0.5,
+    )
+
+
+def _luminance_hex(colour: str) -> float:
+    try:
+        rgb = tuple(int(colour[index:index + 2], 16) for index in (1, 3, 5))
+    except (ValueError, IndexError):
+        return 0.0
+    return _luminance(rgb)
+
+
 def palette(light: bool, accent: tuple[int, int, int] | None = None) -> Palette:
     """The base palette, with links and accents following the user's colour."""
+    forced = high_contrast_palette()
+    if forced is not None:
+        return forced
     chosen = LIGHT if light else DARK
     if accent is None:
         accent = windows_accent()
     if light:
-        button = _shade(accent, 0.2)
-        link = button
+        button_rgb = _shade(accent, 0.2)
+        link = button_rgb
     else:
-        button = _shade(accent, -0.15)
+        button_rgb = _shade(accent, -0.15)
         link = _tint(accent, 0.55)
     return Palette(
         **{**chosen.__dict__,
-           "accent": button, "accent_hover": _tint(button, 0.12), "link": link,
-           "on_accent": "#000000" if _luminance(button) > 0.5 else "#ffffff"}
+           "accent": _hex(button_rgb), "accent_hover": _hex(_tint(button_rgb, 0.12)),
+           "link": _hex(link),
+           "on_accent": "#000000" if _luminance(button_rgb) > 0.5 else "#ffffff"}
     )
 
 
