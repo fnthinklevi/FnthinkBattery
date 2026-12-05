@@ -86,6 +86,9 @@ class Page:
     def show_error(self, message: str) -> None:
         self.info.show(message)
 
+    def on_hide(self) -> None:
+        """Called before another page replaces this one; pages stop background work."""
+
     def section(self, key: str) -> Section:
         section = Section(self.body, self.ctx.tr(key), self.ctx.palette, self.ctx.fonts, self.ctx.scale)
         section.pack(fill="x", pady=(theme.px(14, self.ctx.scale), theme.px(4, self.ctx.scale)))

@@ -113,8 +113,7 @@ class SettingsApp:
                 text = message.get("message") or message.get("errorCode") or ""
                 self.window.show_error(str(text))
         elif kind == "catalog":
-            if message.get("action") == "licenses":
-                self.window.show_licenses(message.get("attributions"))
+            self.window.handle_catalog(message)
         elif kind == "shutdown":
             self._shutdown()
         elif kind == "transportClosed":

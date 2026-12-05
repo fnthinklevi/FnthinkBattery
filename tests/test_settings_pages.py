@@ -1,5 +1,8 @@
+import io
 import tkinter as tk
 import unittest
+
+from PIL import Image
 
 from fnthink import i18n
 from fnthink.settings import theme
@@ -50,6 +53,7 @@ class FakeClient:
         self.state = state
         self.commands = []
         self.catalogs = []
+        self.last_catalog = 0
 
     def command(self, name, args=None):
         self.commands.append((name, args or {}))
@@ -57,7 +61,8 @@ class FakeClient:
 
     def catalog(self, action, **kwargs):
         self.catalogs.append((action, kwargs))
-        return len(self.catalogs)
+        self.last_catalog += 1
+        return self.last_catalog
 
     def preview(self, device_key, transition=False):
         return 0
@@ -70,6 +75,13 @@ class FakeClient:
 
     def close(self):
         pass
+
+
+def make_png(size=48):
+    output = io.BytesIO()
+    Image.new("RGBA", (size, size), (200, 120, 40, 255)).save(output, format="PNG")
+    import base64
+    return base64.b64encode(output.getvalue()).decode("ascii")
 
 
 class PageTests(unittest.TestCase):
@@ -157,6 +169,54 @@ class PageTests(unittest.TestCase):
         self.window.apply_model(self.state)
         page = self.page("icons")
         self.assertFalse(page.group_card.winfo_manager())
+
+    def test_icon_catalog_search_details_apply(self):
+        page = self.page("devices")
+        catalog = page.icon_catalog
+        catalog.expander.toggle()
+        self.assertEqual(self.client.catalogs[-1][0], "search")
+        request = self.client.last_catalog
+        preview = make_png(48)
+        self.window.handle_catalog({
+            "type": "catalog", "id": request, "action": "search", "deviceKey": "k1", "query": "",
+            "start": 0, "items": [{"id": "lucide:mouse", "name": "Mouse", "collection": "Lucide",
+                                  "preview": preview},
+                                 {"id": "tabler:bolt", "name": "Bolt", "collection": "Tabler",
+                                  "preview": preview}],
+            "total": 120, "pageCount": 3, "hasMore": True,
+        })
+        self.assertEqual(len(catalog._tile_widgets), 2)
+        self.assertEqual(len(catalog.pager.winfo_children()), 5)
+        catalog.select("lucide:mouse")
+        details = self.client.last_catalog
+        self.assertEqual(self.client.catalogs[-1][0], "details")
+        self.window.handle_catalog({
+            "type": "catalog", "id": details, "action": "details", "deviceKey": "k1",
+            "detail": {"id": "lucide:mouse", "name": "Mouse", "collection": "Lucide",
+                       "author": "Lucide", "license": "ISC",
+                       "preview80": make_png(80), "previewActual": make_png(16), "actualSize": 16},
+        })
+        self.assertEqual(str(catalog.apply_button.cget("state")), "normal")
+        catalog.apply_button.invoke()
+        self.assertEqual(self.client.catalogs[-1][0], "apply")
+        applied = self.client.last_catalog
+        self.window.handle_catalog({
+            "type": "catalog", "id": applied, "action": "apply", "deviceKey": "k1", "applied": True,
+        })
+        self.assertEqual(catalog.status.cget("text"), self.window.text("settings.iconify_saved"))
+
+    def test_icon_catalog_ignores_a_stale_page(self):
+        page = self.page("devices")
+        catalog = page.icon_catalog
+        catalog.expander.toggle()
+        request = self.client.last_catalog
+        catalog.search(50)
+        self.window.handle_catalog({
+            "type": "catalog", "id": request, "action": "search", "deviceKey": "k1", "query": "",
+            "start": 0, "items": [{"id": "a", "name": "A", "collection": "C", "preview": ""}],
+            "total": 2, "pageCount": 1, "hasMore": False,
+        })
+        self.assertEqual(catalog._tile_widgets, [])
 
     def test_advanced_provider_toggle(self):
         page = self.page("advanced")

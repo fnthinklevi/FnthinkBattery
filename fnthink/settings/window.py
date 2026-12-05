@@ -11,7 +11,7 @@ from __future__ import annotations
 import tkinter as tk
 from tkinter import font as tkfont
 
-from . import theme
+from . import dialogs, theme
 from .pages.about import AboutPage
 from .pages.advanced import AdvancedPage
 from .pages.base import PageContext
@@ -258,6 +258,9 @@ class SettingsWindow:
             page = "general"
         if page not in self.pages:
             self.pages[page] = PAGE_CLASSES[page](PageContext(self, self.content))
+        previous = self.pages.get(self._current_page)
+        if previous is not None and self._current_page != page:
+            previous.on_hide()
         for name, created in self.pages.items():
             created.frame.pack_forget()
         self.pages[page].frame.pack(fill="both", expand=True)
@@ -308,9 +311,25 @@ class SettingsWindow:
             page.show_error(message)
 
     def show_licenses(self, attributions) -> None:
-        page = self.pages.get("about")
-        if page is not None:
-            page.show_licenses(attributions)
+        text = self.text("settings.fonts", "Interface fonts") + "\nLucide · ISC / MIT\n\n" + dialogs.license_text(
+            attributions, self.text("settings.iconify_no_licenses", "No downloaded icon licenses yet."))
+        dialogs.show_text(self.root, self.text("settings.iconify_licenses", "Authors and licenses"), text,
+                          self.palette, self.fonts, self.scale, self.text("settings.close", "Close"))
+
+    def show_notices(self, text: str) -> None:
+        dialogs.show_text(self.root, self.text("settings.iconify_licenses", "Authors and licenses"), text,
+                          self.palette, self.fonts, self.scale, self.text("settings.close", "Close"))
+
+    def handle_catalog(self, message: dict) -> None:
+        if message.get("action") == "licenses" and not message.get("errorCode"):
+            self.show_licenses(message.get("attributions"))
+            return
+        for name in ("devices", "icons"):
+            page = self.pages.get(name)
+            catalog = getattr(page, "icon_catalog", None) or getattr(page, "catalog", None)
+            if catalog is not None:
+                catalog.handle(message)
+                return
 
     def text(self, key: str, fallback: str | None = None) -> str:
         value = self.labels.get(key) if isinstance(self.labels, dict) else None

@@ -32,6 +32,7 @@ class Palette:
     link: str
     selected: str
     danger: str
+    light: bool = False
 
 
 DARK = Palette(
@@ -64,6 +65,7 @@ LIGHT = Palette(
     link="#005fb8",
     selected="#ebebeb",
     danger="#c42b1c",
+    light=True,
 )
 
 # Metrics at 100 %; the window multiplies them by the monitor scale.

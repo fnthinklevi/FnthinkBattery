@@ -292,9 +292,11 @@ class InfoBar(tk.Frame):
 
 
 class Expander(tk.Frame):
-    def __init__(self, master, title: str, palette: theme.Palette, fonts, scale: float = 1.0):
+    def __init__(self, master, title: str, palette: theme.Palette, fonts, scale: float = 1.0,
+                 on_toggle=None):
         super().__init__(master, bg=palette.base)
         self.scale = scale
+        self._on_toggle = on_toggle
         self.header = tk.Button(self, text="\u25be  " + title, anchor="w",
                                 command=self.toggle, bg=palette.surface, fg=palette.text,
                                 activebackground=palette.surface_hover, activeforeground=palette.text,
@@ -314,3 +316,9 @@ class Expander(tk.Frame):
         else:
             self.body.pack_forget()
             self.header.configure(text="\u25b8  " + self._title)
+        if self._on_toggle is not None:
+            self._on_toggle()
+
+    @property
+    def open(self) -> bool:
+        return self._open

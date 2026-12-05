@@ -4,6 +4,7 @@ from __future__ import annotations
 import tkinter as tk
 
 from .. import theme
+from ..catalog import IconCatalog
 from ..widgets import ActionButton, Card, Choice, Toggle
 from .base import Page
 
@@ -116,6 +117,11 @@ class DevicesPage(Page):
         self.low.pack()
         self.device_widgets.update(brand=self.brand, color=self.brand_color, low=self.low)
 
+        self.section("settings.iconify_title")
+        self.icon_catalog = IconCatalog(self.body, self)
+        self.icon_catalog.pack(fill="x")
+        self.device_widgets["catalog"] = self.icon_catalog
+
     def _low_options(self, device: dict):
         ctx = self.ctx
         default = ctx.setting("low", 0)
@@ -156,6 +162,9 @@ class DevicesPage(Page):
         if preview is not None:
             preview.set_title(str(device.get("name", "")))
             preview.set_hint(str(device.get("description", "")))
+        catalog = self.device_widgets.get("catalog")
+        if catalog is not None:
+            catalog._refresh_current()
         visible = bool(self.ctx.options("brands")) and (
             bool(device.get("controller")) or device.get("pictogram") == "gamepad")
         for card in (self.brand_card, self.color_card):
@@ -166,6 +175,11 @@ class DevicesPage(Page):
 
     def root_focus_is_not(self, widget) -> bool:
         return self.frame.focus_get() is not widget
+
+    def on_hide(self) -> None:
+        catalog = self.device_widgets.get("catalog")
+        if catalog is not None:
+            catalog.suspend()
 
     def _device_options(self):
         hidden = self.ctx.tr("settings.hidden")
