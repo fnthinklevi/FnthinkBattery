@@ -128,5 +128,7 @@
 
 实际 GitHub PR 编号与本计划的对应关系：计划 PR1–PR4 全部由 PR #3 合并，计划 PR5 是 Release PR #4。`main` 仍停在 1.0.1；`pre-release` 已包含 1.1.0 的全部提交。
 
+本地 1.1.0 未签名安装包：`dist/FnthinkBattery-1.1.0-setup.exe`，22,161,376 字节（21.13 MiB），SHA-256 `B86783279A37D1223E989783CEB40D6E34A969E0B0FB5134F73DDE84C0A0775A`。
+
 PR1 的验收口径：`--settings` 由 `fnthink.settings` 绘制，协议握手、`visibility`、`shutdown`、窗口状态回写与 12 字段格式均有单测覆盖。
 PR4 删除开关后不再保留 C# 回退；若需回滚，按 PR 粒度回退提交即可。构建脚本在 Analysis 前调用 `verify_tk()`，拒绝没有 Tcl/Tk 数据的解释器，避免再次产出无法打开设置窗口的包。
