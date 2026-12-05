@@ -1,10 +1,4 @@
-"""Freeze Python, then include the independently published settings companion.
-
-The native app is already self-contained. Passing its PE files into Python's
-Analysis makes PyInstaller analyze them again and copy extra DLLs into the
-Python runtime directory. Add the complete publish tree as DATA after Analysis
-instead, preserving its files and paths without guessing which DLLs to delete.
-"""
+"""Freeze the Python application and its runtime data into one onedir build."""
 from __future__ import annotations
 
 import argparse
@@ -40,12 +34,19 @@ def install_build_requirements(python: Path, requirements: Path, wheelhouse: Pat
     subprocess.run(command, check=True, env=build_process_environment())
 
 
-def native_payload_entries(directory: Path) -> list[tuple[str, str, str]]:
-    directory = directory.resolve()
-    if not (directory / "FnthinkBattery.Settings.exe").is_file():
-        raise FileNotFoundError(f"Publish the settings companion first: {directory}")
-    return [("settings-ui/" + path.relative_to(directory).as_posix(), str(path), "DATA")
-            for path in sorted(directory.rglob("*")) if path.is_file()]
+def verify_tk(python: Path) -> None:
+    """Refuse to freeze a runtime whose Tcl/Tk data is missing.
+
+    PyInstaller can import the ``tkinter`` module from a stripped Python build
+    but then produces an executable that cannot create a window. Catch that
+    before spending time on Analysis and COLLECT.
+    """
+    result = subprocess.run(
+        [str(python), "-I", "-c", "import tkinter; tkinter.Tcl()"],
+        capture_output=True, text=True)
+    if result.returncode:
+        raise RuntimeError("build interpreter cannot create a Tk window: "
+                           + (result.stderr.strip() or result.stdout.strip()))
 
 
 def write_build_info(workpath: Path, channel: str) -> Path:
@@ -63,10 +64,9 @@ def write_build_info(workpath: Path, channel: str) -> Path:
     return metadata
 
 
-def freeze_python(python: Path, native_ui: Path, distpath: Path, workpath: Path,
+def freeze_python(python: Path, distpath: Path, workpath: Path,
                   channel: str = "stable") -> None:
     """Freeze with the caller's freshly created and hash-verified interpreter."""
-    payload = native_payload_entries(native_ui)
     for required in (ROOT / "fnthink.ico", ROOT / "version_info.txt"):
         if not required.is_file():
             raise FileNotFoundError(f"Generate the build asset first: {required}")
@@ -81,7 +81,8 @@ def freeze_python(python: Path, native_ui: Path, distpath: Path, workpath: Path,
              (str(ROOT / "docs/licenses"), "licenses"),
              (str(ROOT / "docs/credits.md"), "licenses"),
              (str(ROOT / "assets/app-icon.png"), "assets"),
-             (str(ROOT / "assets/app-icon-header-dark.png"), "assets")]
+             (str(ROOT / "assets/app-icon-header-dark.png"), "assets"),
+             (str(ROOT / "assets/fonts"), "assets/fonts")]
     # Pillow's hook pulls every image plugin, and the AVIF plugin drags in the
     # libavif-backed _avif extension (7.5 MB). The app reads only PNG, ICO and
     # JPEG for tray and settings artwork and never opens AVIF, so the decoder
@@ -98,8 +99,6 @@ a = Analysis([{str(ROOT / 'fnthink_battery.pyw')!r}],
     noarchive=False, optimize=0)
 # Binary collection can still sweep PIL/_avif*.pyd; drop it defensively.
 a.binaries = [entry for entry in a.binaries if "avif" not in entry[0].lower()]
-# This is another self-contained application, not a Python extension.
-a.datas += {payload!r}
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name='FnthinkBattery',
     debug=False, bootloader_ignore_signals=False, strip=False, upx=False,
@@ -115,21 +114,15 @@ coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name='FnthinkBa
                    check=True, env=env)
 
 
-def prepare_local_build(python: Path, native_ui: Path, intermediate: Path) -> None:
+def generate_assets(python: Path) -> None:
     env = build_process_environment()
     for script, output in (("make_icon.py", "fnthink.ico"), ("make_version.py", "version_info.txt")):
         subprocess.run([str(python), "-I", str(ROOT / "tools" / script), str(ROOT / output)],
                        check=True, cwd=ROOT, env=env)
-    subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
-                    "-File", str(ROOT / "scripts/build_settings.ps1"),
-                    "-OutputDirectory", str(native_ui.resolve()),
-                    "-IntermediateDirectory", str(intermediate.resolve())],
-                   check=True, cwd=ROOT, env=env)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--native-ui", type=Path, default=ROOT / ".build/settings-ui")
     parser.add_argument("--distpath", type=Path, default=ROOT / "dist")
     parser.add_argument("--workpath", type=Path, default=ROOT / ".build/pyinstaller")
     parser.add_argument("--channel", choices=("stable", "pre-release"), default="stable",
@@ -137,12 +130,9 @@ def main() -> None:
     parser.add_argument("--wheelhouse", type=Path,
                         help="Install the hashed build requirements from this offline wheel directory")
     parser.add_argument("--prepare-local-build", action="store_true",
-                        help="Generate assets and publish native settings using the same verified build environment")
-    parser.add_argument("--native-intermediate", type=Path,
-                        help="Native build cache for --prepare-local-build (default: beside --workpath)")
+                        help="Generate assets using the same verified build environment")
     args = parser.parse_args()
     if not args.prepare_local_build:
-        native_payload_entries(args.native_ui)
         for required in (ROOT / "fnthink.ico", ROOT / "version_info.txt"):
             if not required.is_file():
                 parser.error(f"Generate the build asset first: {required}")
@@ -157,10 +147,10 @@ def main() -> None:
         venv.EnvBuilder(with_pip=True).create(environment)
         python = environment / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
         install_build_requirements(python, ROOT / "requirements" / "requirements-build.txt", args.wheelhouse)
+        verify_tk(python)
         if args.prepare_local_build:
-            prepare_local_build(python, args.native_ui,
-                                args.native_intermediate or workpath.parent / "settings-ui-obj")
-        freeze_python(python, args.native_ui, args.distpath, workpath, args.channel)
+            generate_assets(python)
+        freeze_python(python, args.distpath, workpath, args.channel)
 
 
 if __name__ == "__main__":

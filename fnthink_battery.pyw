@@ -67,6 +67,12 @@ if "--iconify-worker" in sys.argv[1:]:
     from fnthink.iconify_worker import main as _iconify_worker_main
     raise SystemExit(_iconify_worker_main())
 
+# The settings window runs in its own process and must not initialize the tray,
+# profiles, providers or HID. It speaks JSON Lines to fnthink.settings_host.
+if "--settings" in sys.argv[1:]:
+    from fnthink.settings import main as _settings_main
+    raise SystemExit(_settings_main(sys.argv[1:]))
+
 # Explicit diagnostics dispatch before profiles, logging, UI or HID imports.
 from fnthink import device_diagnostics as _device_diagnostics
 _diagnostic_exit = _device_diagnostics.dispatch(sys.argv[1:])

@@ -6,7 +6,7 @@
 ## The icon
 
 - **Centre**: Lucide device pictograms inside a thin circular ring (1 logical pixel at 16×16). The pictogram can be turned off or replaced by the percentage. A device that only reports coarse steps shows its number like any other device; the tooltip and status file keep the “about NN%” wording. A level the device did not report as a number (a wired controller shown as full on its cable, a level remembered from before the cable was plugged in) keeps the pictogram. Controller logos are chosen manually and the default is a generic controller.
-- **Custom pictograms**: the Devices page can search a reviewed [Iconify catalogue](iconify.md), preview a symbol inside the real ring and save it for one device. Monochrome symbols follow the theme; colored artwork keeps its original colors, including fixed parts of mixed icons. Selections work offline. Search uses pages of 50 candidates with round arrow and number buttons; neighboring previews are prepared ahead of time. Temporary gallery caches are cleared when Settings closes. Complete attribution and licenses are available in Settings; the existing percentage and ring-only modes retain priority.
+- **Custom pictograms**: the Devices page can search a reviewed [Iconify catalogue](iconify.md), preview a symbol inside the real ring and save it for one device. A local SVG, PNG or ICO (up to 10 MB) can be imported the same way; it is validated, normalised and stored in the data directory, so it also works offline. Monochrome symbols follow the theme; colored artwork keeps its original colors, including fixed parts of mixed icons. Selections work offline. Search uses pages of 50 candidates with round arrow and number buttons; neighboring previews are prepared ahead of time. Temporary gallery caches are cleared when Settings closes. Complete attribution and licenses are available in Settings; the existing percentage and ring-only modes retain priority.
 - **Ring thickness**: choose the current thin ring or the classic thicker ring on the Tray icons page. The same style applies to previews, charging animations and the no-device indicator.
 - **Display scaling**: tray artwork is rendered at the taskbar's physical icon size and refreshed when its DPI changes, keeping the thin ring and pictograms sharp.
 - **Colour**: follows the taskbar (white on a dark bar, black on a light one). With [MyDockFinder](https://store.steampowered.com/app/1787090/MyDockFinder/) running it follows its top menu bar instead. With a transparent taskbar (e.g. TranslucentTB) pick **Icon colour → White** or **Black**.
@@ -104,40 +104,26 @@ restart Explorer or clear other applications' tray history.
 
 ## Settings
 
-Settings run in a native C# WinUI 3 companion process; Python remains responsible
-for device polling, configuration, notifications and the tray. The shell uses
-the actual Mica backdrop, ThemeShadow, custom cards and page transitions
-extracted from the Chrome Mica Patcher reference implementation. Mica is enabled
-on supported Windows 11 systems; Windows 10 uses an opaque theme background.
+Settings run in a separate `FnthinkBattery.exe --settings` process drawn with
+tkinter; Python remains responsible for device polling, configuration,
+notifications and the tray. The child speaks the same JSON Lines protocol over
+inherited standard handles, so closing the window releases its memory and the
+tray keeps polling. Every page is a real Tk widget tree: cards, toggles, choice
+menus and scroll areas are keyboard reachable and take the system accent colour,
+dark/light palette and high-contrast colours. DWM supplies rounded corners,
+border colour and an immersive dark title bar where Windows supports them.
 
-Release builds publish the companion as an unpackaged x64 NativeAOT folder with
-the Windows App SDK runtime bundled. The .NET code is compiled into the native
-executable; a managed .NET runtime installation is not required. Keep the entire
-FnthinkBattery folder together. The build references only WinUI, input/composition
-and runtime components; unused AI, machine-learning, search and widget components
-are not included. Generated JSON metadata and explicit roots for dynamically
-created XAML retain the protocol and UI activation paths while trimming unused
-framework code. The separate native publish tree is added after Python dependency
-analysis to avoid collecting its DLLs twice.
-Wallpaper image formats, fonts and native language resources are retained.
-Each native publish uses a clean staging directory; a failed build leaves the
-previous output in place. Release PDBs remain in intermediate build output and
-are archived separately by CI for 90 days instead of being included in the app.
-Clean-machine deployment still needs verification before a stable release.
+The window is part of the one PyInstaller folder. No .NET SDK, MSBuild, NuGet
+feed, Windows App SDK runtime or separate settings executable is needed to build
+or run it. `assets/fonts` supplies the wordmark; the filtered Iconify data and
+licence texts supply the icon browser. Keep the entire FnthinkBattery folder
+together. Clean-machine deployment still needs verification before a stable
+release.
 
-For source builds, install .NET SDK 10.0.404, generate the application icon with
-`python tools/make_icon.py fnthink.ico`, then run `./scripts/build_settings.ps1`
-in PowerShell. Its default output is `.build/settings-ui`; the Python host can
-find that folder during development. `-OutputDirectory`,
-`-IntermediateDirectory`, `-NuGetConfig` and `-PackagesDirectory` allow an
-isolated build cache and an explicitly configured offline package feed. The
-default Auto mode uses NativeAOT for self-contained Release. Debug and explicit
-verification builds remain JIT; `-PublishMode Jit` is an explicit fallback.
-`-SelfContained $false` supports development with matching shared runtimes.
-The pinned native build toolchain is cached in a dedicated build directory via
-`-ToolchainCache`; `-OfflineToolchain` requires its already verified archives.
-`scripts/build_exe.bat` and both release workflows include this publish step
-before freezing Python. No SDK or shared runtime installer is run by the script.
+For source builds, generate the application icon with
+`python tools/make_icon.py fnthink.ico` and the version resource with
+`python tools/make_version.py version_info.txt`, then run
+`python tools/build_exe.py` (or `scripts/build_exe.bat`).
 
 Open **Settings** from the tray menu. Changes apply immediately and are saved;
 there is no separate Save button. Position, size, monitor and the navigation
@@ -232,12 +218,10 @@ folder recursively, which would also remove portable user data.
 
 ## Run from source
 
-1. Install [Python 3.10+](https://www.python.org/downloads/) with **Add python.exe to PATH** checked.
+1. Install [Python 3.10+](https://www.python.org/downloads/) with **Add python.exe to PATH** checked and Tk 8.6 included (the python.org installer has both).
 2. Download or clone this repository somewhere permanent, e.g. `C:\Tools\FnthinkBattery`.
-3. Install .NET SDK 10.0.404 for the native settings window. From the repository
-   root, run `python -m pip install -r requirements/requirements.txt`,
-   `python tools/make_icon.py fnthink.ico`, then `./scripts/build_settings.ps1`
-   in PowerShell. Keep its `.build/settings-ui` output in place.
+3. From the repository root, run `python -m pip install -r requirements/requirements.txt`,
+   then `python tools/make_icon.py fnthink.ico` and `python tools/make_version.py version_info.txt`.
 4. Run `scripts\install_and_run.bat`, then right-click the tray icon → **Settings… → General → Start with Windows**.
 
 `scripts\probe.bat` polls once and prints what was found in a console window. `scripts\build_exe.bat` builds the app yourself into `dist\FnthinkBattery`. Releases are built automatically: pushing a tag like `v1.8.0` makes GitHub Actions build the app and attach the zip (`.github/workflows/release.yml`).

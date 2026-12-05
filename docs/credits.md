@@ -54,17 +54,12 @@ excludes trademark rights.
 
 ## Settings interface artwork and fonts
 
-- Native WinUI shell, custom card rendering and page transitions: adapted from
-  the user-provided Chrome Mica Patcher C# WinUI reference source
-  (`App/MainWindow.cs`, `App/Controls/CardView.cs` and
-  `App/MainWindow.TransitionPreview.cs`). Windows App SDK provides Mica,
-  ThemeShadow and native controls; the Python device backend remains
-  FnthinkBattery's implementation.
-- Navigation and control glyphs: [Lucide](https://lucide.dev/), vendored from
-  `lucide-static` 1.17.0. Original SVGs, source URLs and SHA-256 hashes are in
-  `assets/artwork/settings/`; the native settings companion renders their vector paths. These
-  glyphs use the same ISC license and included Feather MIT notice as the tray
-  glyphs above; see [the bundled license](licenses/lucide-1.17.0-LICENSE.txt).
+- Settings layout, custom card rendering and transitions: adapted from the
+  user-provided Chrome Mica Patcher C# WinUI reference source
+  (`App/MainWindow.cs` and `App/Controls/CardView.cs`). The shipped window is a
+  tkinter implementation; no WinUI or Windows App SDK code is distributed.
+  DWM supplies rounded corners, border colour and an immersive dark title bar
+  where Windows supports them.
 - Outfit Medium and SemiBold: Copyright 2021 The Outfit Project Authors
   ([Outfit](https://github.com/Outfitio/Outfit-Fonts)).
 - Onest Bold: Copyright 2021 The Onest Project Authors

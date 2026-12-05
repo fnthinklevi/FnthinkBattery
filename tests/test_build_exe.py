@@ -1,4 +1,4 @@
-"""Verify complete native payload inclusion without PE dependency re-analysis."""
+"""Verify the frozen build spec, hashed dependencies and asset generation."""
 from pathlib import Path
 import hashlib
 import json
@@ -11,37 +11,8 @@ from unittest import mock
 import venv
 import zipfile
 
-from tools.build_exe import build_process_environment, install_build_requirements, native_payload_entries
+from tools.build_exe import build_process_environment, install_build_requirements
 from tools import build_exe
-
-
-class NativePayloadTests(unittest.TestCase):
-    def test_complete_tree_keeps_paths_and_data_classification(self):
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            names = ["FnthinkBattery.Settings.exe", "coreclr.dll",
-                     "Assets/Fonts/font.ttf", "ja-JP/Microsoft.ui.xaml.dll.mui",
-                     "Assets/тест.svg"]
-            for name in names:
-                path = root / name
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_bytes(b"MZ" if path.suffix in (".dll", ".exe") else b"data")
-            entries = native_payload_entries(root)
-            self.assertEqual(len(entries), len(names))
-            self.assertEqual({destination for destination, _, _ in entries},
-                             {"settings-ui/" + name for name in names})
-            for destination, source, kind in entries:
-                self.assertEqual(kind, "DATA")
-                # A Windows TEMP directory may use a short profile name while
-                # resolve() expands it (RUNNER~1 -> runneradmin).
-                self.assertTrue(Path(source).samefile(
-                    root / destination.removeprefix("settings-ui/")))
-            self.assertEqual(entries, native_payload_entries(root))
-
-    def test_missing_companion_fails_before_packaging(self):
-        with tempfile.TemporaryDirectory() as temp:
-            with self.assertRaisesRegex(FileNotFoundError, "Publish the settings companion"):
-                native_payload_entries(Path(temp))
 
 
 class BuildChannelTests(unittest.TestCase):
@@ -52,17 +23,14 @@ class BuildChannelTests(unittest.TestCase):
             (root / "updatelog.md").write_text("## [Unreleased]\nNew\n", encoding="utf-8")
             for name in ("fnthink.ico", "version_info.txt"):
                 (root / name).write_bytes(b"fixture")
-            native = root / "native"
-            native.mkdir()
-            (native / "FnthinkBattery.Settings.exe").write_bytes(b"fixture")
             work = root / "work"
             with mock.patch.object(build_exe, "ROOT", root), \
                     mock.patch.object(build_exe.subprocess, "run"):
-                build_exe.freeze_python(Path(sys.executable), native, root / "dist", work, "pre-release")
+                build_exe.freeze_python(Path(sys.executable), root / "dist", work, "pre-release")
                 self.assertEqual(json.loads((work / "build-info.json").read_text(encoding="utf-8")),
                                  dict(schema=1, channel="pre-release", version="1.18.0"))
                 # A stable build reusing the directory must overwrite preview identity.
-                build_exe.freeze_python(Path(sys.executable), native, root / "dist", work)
+                build_exe.freeze_python(Path(sys.executable), root / "dist", work)
             self.assertEqual(json.loads((work / "build-info.json").read_text(encoding="utf-8")),
                              dict(schema=1, channel="stable", version="1.18.0"))
             spec = (work / "spec/FnthinkBattery.spec").read_text(encoding="utf-8")
@@ -101,7 +69,8 @@ class BuildChannelTests(unittest.TestCase):
                             "--workpath", temp, *options]), \
                         mock.patch.object(build_exe.venv, "EnvBuilder"), \
                         mock.patch.object(build_exe, "install_build_requirements"), \
-                        mock.patch.object(build_exe, "prepare_local_build"), \
+                        mock.patch.object(build_exe, "verify_tk"), \
+                        mock.patch.object(build_exe, "generate_assets"), \
                         mock.patch.object(build_exe, "freeze_python") as freeze:
                     build_exe.main()
                 self.assertEqual(freeze.call_args.args[-1], expected)
@@ -111,9 +80,6 @@ class HashedBuildRequirementsTests(unittest.TestCase):
     def test_dependency_failure_never_runs_packager_or_replaces_previous_output(self):
         with tempfile.TemporaryDirectory(prefix="fnthink build failure ") as temp:
             root = Path(temp)
-            native = root / "native"
-            native.mkdir()
-            (native / "FnthinkBattery.Settings.exe").write_bytes(b"test-owned")
             for name in ("fnthink.ico", "version_info.txt"):
                 (root / name).write_bytes(b"test-owned")
             dist = root / "dist"
@@ -122,7 +88,7 @@ class HashedBuildRequirementsTests(unittest.TestCase):
             previous.write_bytes(b"previous output")
             work = root / "work"
             with mock.patch.object(build_exe, "ROOT", root), mock.patch.object(sys, "argv", [
-                    "build_exe.py", "--native-ui", str(native), "--distpath", str(dist), "--workpath", str(work)]), \
+                    "build_exe.py", "--distpath", str(dist), "--workpath", str(work)]), \
                     mock.patch.object(build_exe.venv, "EnvBuilder"), \
                     mock.patch.object(build_exe, "install_build_requirements",
                                       side_effect=subprocess.CalledProcessError(1, ["pip", "hash mismatch"])), \
@@ -195,23 +161,22 @@ class LocalBuildPreparationTests(unittest.TestCase):
         self.assertEqual(python_commands, [r"python tools\build_exe.py --prepare-local-build"])
         self.assertNotIn("pip install", batch)
 
-    def test_assets_use_verified_python_and_native_publish_is_locked_entrypoint(self):
+    def test_missing_tk_is_rejected_before_asset_generation(self):
+        failure = subprocess.CompletedProcess(["python"], 1, "", "Can't find a usable init.tcl")
+        with mock.patch.object(build_exe.subprocess, "run", return_value=failure):
+            with self.assertRaisesRegex(RuntimeError, "cannot create a Tk window"):
+                build_exe.verify_tk(Path("python.exe"))
+
+    def test_assets_use_the_verified_python(self):
         python = Path("verified/python.exe")
-        native = Path("output/native")
-        intermediate = Path("output/native-obj")
         with mock.patch.object(build_exe.subprocess, "run") as run:
-            build_exe.prepare_local_build(python, native, intermediate)
-        self.assertEqual(len(run.call_args_list), 3)
-        for call in run.call_args_list[:2]:
+            build_exe.generate_assets(python)
+        self.assertEqual(len(run.call_args_list), 2)
+        for call in run.call_args_list:
             self.assertEqual(call.args[0][:2], [str(python), "-I"])
             self.assertTrue(call.kwargs["check"])
         self.assertEqual(Path(run.call_args_list[0].args[0][2]).name, "make_icon.py")
         self.assertEqual(Path(run.call_args_list[1].args[0][2]).name, "make_version.py")
-        native_command = run.call_args_list[2].args[0]
-        self.assertIn(str(build_exe.ROOT / "scripts/build_settings.ps1"), native_command)
-        self.assertIn(str(native.resolve()), native_command)
-        self.assertIn(str(intermediate.resolve()), native_command)
-        self.assertTrue(run.call_args_list[2].kwargs["check"])
 
     def test_local_build_verifies_once_then_prepares_and_freezes_with_same_python(self):
         with tempfile.TemporaryDirectory(prefix="fnthink local build ") as temp:
@@ -222,7 +187,8 @@ class LocalBuildPreparationTests(unittest.TestCase):
                     mock.patch.object(build_exe.venv, "EnvBuilder") as builder, \
                     mock.patch.object(build_exe, "install_build_requirements",
                                       side_effect=lambda python, *_: events.append(("verify", python))), \
-                    mock.patch.object(build_exe, "prepare_local_build",
+                    mock.patch.object(build_exe, "verify_tk"), \
+                    mock.patch.object(build_exe, "generate_assets",
                                       side_effect=lambda python, *_: events.append(("prepare", python))), \
                     mock.patch.object(build_exe, "freeze_python",
                                       side_effect=lambda python, *_: events.append(("freeze", python))):
@@ -241,22 +207,23 @@ class LocalBuildPreparationTests(unittest.TestCase):
                     mock.patch.object(build_exe.venv, "EnvBuilder"), \
                     mock.patch.object(build_exe, "install_build_requirements",
                                       side_effect=subprocess.CalledProcessError(1, ["pip", "hash mismatch"])), \
-                    mock.patch.object(build_exe, "prepare_local_build") as prepare, \
+                    mock.patch.object(build_exe, "generate_assets") as prepare, \
                     mock.patch.object(build_exe, "freeze_python") as freeze:
                 with self.assertRaises(subprocess.CalledProcessError):
                     build_exe.main()
                 prepare.assert_not_called()
                 freeze.assert_not_called()
 
-    def test_native_failure_stops_packaging(self):
-        with tempfile.TemporaryDirectory(prefix="fnthink native build failure ") as temp:
+    def test_asset_failure_stops_packaging(self):
+        with tempfile.TemporaryDirectory(prefix="fnthink asset build failure ") as temp:
             root = Path(temp)
             with mock.patch.object(build_exe, "ROOT", root), mock.patch.object(sys, "argv", [
                     "build_exe.py", "--prepare-local-build", "--workpath", str(root / "work")]), \
                     mock.patch.object(build_exe.venv, "EnvBuilder"), \
                     mock.patch.object(build_exe, "install_build_requirements"), \
-                    mock.patch.object(build_exe.subprocess, "run", side_effect=[None, None,
-                        subprocess.CalledProcessError(1, ["powershell.exe", "locked restore failure"])]), \
+                        mock.patch.object(build_exe, "verify_tk"), \
+                    mock.patch.object(build_exe.subprocess, "run", side_effect=[subprocess.CalledProcessError(
+                        1, ["python", "make_icon.py"])]), \
                     mock.patch.object(build_exe, "freeze_python") as freeze:
                 with self.assertRaises(subprocess.CalledProcessError):
                     build_exe.main()

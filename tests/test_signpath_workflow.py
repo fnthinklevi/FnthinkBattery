@@ -66,7 +66,7 @@ class SignPathWorkflowTests(unittest.TestCase):
         for mode in ('test', 'release'):
             body = self.sections[f'{mode}_sign_payload']
             self.assertIn("'inno-helper-amd64.exe'", body)
-            self.assertIn('$actual.Count -ne 5', body)
+            self.assertIn('$actual.Count -ne 3', body)
         pipeline = (ROOT / 'scripts/signing_pipeline.ps1').read_text(encoding='utf-8')
         self.assertIn('-InnoHelperPath $SignedHelper -UnsignedInnoHelperPath $OriginalHelper', pipeline)
         self.assertIn('-SignedHelperPath', pipeline)

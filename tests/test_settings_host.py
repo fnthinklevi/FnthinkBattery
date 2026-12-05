@@ -72,6 +72,12 @@ class SettingsHostTests(unittest.TestCase):
         self.manager._handle(self.session, dict(type="command", protocol=1, id=request_id, name=name, args=args))
         return self.drain()
 
+    def test_import_icon_command_uses_the_controller(self):
+        self.hello()
+        messages = self.command("importIcon", {"deviceKey": "a", "path": "C:/icons/star.svg"}, request_id=2)
+        self.controller.import_custom_icon.assert_called_once_with("a", "C:/icons/star.svg")
+        self.assertTrue(any(message.get("ok") for message in messages))
+
     def test_wire_is_unicode_strict_and_bounded(self):
         wire = host.encode_message(dict(type="error", message="日本語 Français"))
         self.assertIn("日本語", wire)
@@ -244,16 +250,10 @@ class SettingsHostTests(unittest.TestCase):
         self.controller.action.assert_not_called()
 
     def test_every_command_the_settings_pages_send_is_accepted(self):
-        # A mistyped command name compiles in C# and only fails when clicked.
-        ui = Path(host.__file__).resolve().parent.parent / "ui" / "FnthinkBattery.Settings"
-        sent = set()
-        for path in ui.glob("MainWindow*.cs"):
-            if path.stem.endswith("Verification"):
-                continue
-            text = path.read_text(encoding="utf-8")
-            sent |= set(re.findall(r'ActionCard\(p, "[^"]+", "[^"]+", "(\w+)"', text))
-            sent |= set(re.findall(r'ActionButton\("[^"]+", "(\w+)"', text))
-        self.assertLessEqual({"openProject", "openIssue"}, sent)
+        # Keep this list in step with fnthink/settings/pages: a mistyped name
+        # only fails when the button is pressed in the real window.
+        sent = {"refresh", "diagnostics", "checkUpdate", "startUpdate",
+                "openData", "openProject", "openIssue"}
         for name in sorted(sent):
             with self.subTest(command=name):
                 self.manager._command(self.session, name, {})
@@ -663,12 +663,12 @@ class SettingsHostTests(unittest.TestCase):
     def test_bootstrap_profile_uses_exact_portable_context_without_snapshot(self):
         portable = Path("portable profile 日本語")
         self.controller.context = {"data_dir": portable}
-        self.assertEqual(self.manager._launch_args(), [str(host.executable_path()),
-            "--data-dir", str(portable.resolve())])
+        self.assertEqual(self.manager._launch_args(),
+                         host.python_settings_command() + ["--data-dir", str(portable.resolve())])
         self.controller.snapshot.assert_not_called()
 
     def test_bootstrap_profile_falls_back_for_custom_controller(self):
-        self.assertEqual(self.manager._launch_args()[1:],
+        self.assertEqual(self.manager._launch_args()[-2:],
                          ["--data-dir", str(Path("data").resolve())])
 
     def test_stale_show_worker_cannot_restore_successor(self):
@@ -1043,11 +1043,9 @@ class SettingsHostTests(unittest.TestCase):
             self.manager._dispatch_notifications()
         failed.assert_called_once_with("unexpectedExit")
 
-    def test_paths_are_bundle_or_explicit_source_override(self):
+    def test_frozen_settings_reuse_the_application_executable(self):
         with patch.object(host.sys, "frozen", True, create=True), patch.object(host.sys, "_MEIPASS", "bundle", create=True):
-            self.assertEqual(host.executable_path(), Path("bundle/settings-ui/FnthinkBattery.Settings.exe"))
-        with patch.dict(host.os.environ, {"FNTHINKBATTERY_SETTINGS_EXE": "custom.exe"}):
-            self.assertEqual(host.executable_path(), Path("custom.exe"))
+            self.assertEqual(host.python_settings_command(), [host.sys.executable, "--settings"])
 
 
 if __name__ == "__main__":

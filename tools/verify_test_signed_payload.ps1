@@ -315,7 +315,7 @@ if ($PSCmdlet.ParameterSetName -eq 'Installer') {
     $null = Read-CheckedSignedPe $unsignedInstaller $installer
     return
 }
-$own = @('FnthinkBattery.exe', '_internal/settings-ui/FnthinkBattery.Settings.exe')
+$own = @('FnthinkBattery.exe')
 if ($InternalManifestPath) {
     $null = Assert-RegularPath $InternalManifestPath $false
     $internal = Get-Content -LiteralPath $InternalManifestPath -Raw | ConvertFrom-Json -AsHashtable
@@ -360,7 +360,7 @@ foreach ($relative in $own) {
     if (@($destinationFiles.Keys) -cnotcontains $relative) { throw "Missing original own PE: $relative" }
     $checked[$relative] = Read-CheckedSignedPe $destinationFiles[$relative] $signedFiles[$relative]
 }
-# Recheck after signature verification, before either owned file is replaced.
+# Recheck after signature verification, before the owned executable is replaced.
 Assert-Inventory (Get-RegularTree $destinationRoot $null)
 foreach ($relative in $own) { [IO.File]::WriteAllBytes($destinationFiles[$relative], $checked[$relative].Bytes) }
 $after = Get-RegularTree $destinationRoot $null

@@ -397,6 +397,14 @@ class SettingsController:
         self.app._custom_icon_errors = [asset_id for asset_id in getattr(self.app, "_custom_icon_errors", [])
                                         if asset_id in used and asset_id not in self.app._custom_assets]
 
+    def import_custom_icon(self, key, path):
+        """Import a local SVG/PNG/ICO and apply it to *key*."""
+        from .custom_icon_import import import_icon
+        asset = import_icon(self.context["data_dir"], path)
+        if not self.apply_custom_icon(key, asset):
+            raise ValueError("device no longer available")
+        return True
+
     def apply_custom_icon(self, key, asset, *, revision=None):
         app = self.app
         with app.lock:

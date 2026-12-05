@@ -1,4 +1,4 @@
-"""WinUI companion transport over inherited private UTF-8 standard handles."""
+"""Settings transport over inherited private UTF-8 standard handles."""
 from __future__ import annotations
 
 import base64
@@ -6,7 +6,6 @@ from dataclasses import dataclass, field
 import io
 import json
 import logging
-import os
 from pathlib import Path
 import queue
 import subprocess
@@ -26,11 +25,16 @@ GLOBAL_KEYS = frozenset(("language", "interval", "low", "bluetooth", "keep_disco
     "display_mode", "group_icons"))
 
 
-def executable_path():
+def python_settings_command():
+    """Start fnthink.settings in a fresh process, frozen or from sources."""
     if getattr(sys, "frozen", False):
-        return Path(sys._MEIPASS) / "settings-ui" / "FnthinkBattery.Settings.exe"
-    override = os.environ.get("FNTHINKBATTERY_SETTINGS_EXE")
-    return Path(override) if override else Path(__file__).resolve().parent.parent / ".build" / "settings-ui" / "FnthinkBattery.Settings.exe"
+        return [sys.executable, "--settings"]
+    interpreter = Path(sys.executable)
+    windowed = interpreter.with_name("pythonw.exe")
+    if windowed.is_file():
+        interpreter = windowed
+    script = Path(__file__).resolve().parent.parent / "fnthink_battery.pyw"
+    return [str(interpreter), str(script), "--settings"]
 
 
 def allow_companion_foreground(process_id):
@@ -193,7 +197,7 @@ class SettingsHost:
         data_dir = context.get("data_dir") if isinstance(context, dict) else None
         if data_dir is None:
             data_dir = self.controller.snapshot().get("data_dir")
-        args = [str(executable_path())]
+        args = python_settings_command()
         if data_dir:
             args.extend(("--data-dir", str(Path(data_dir).resolve())))
         return args
@@ -220,7 +224,13 @@ class SettingsHost:
 
     def _launch(self, session):
         try:
-            process = self._popen(self._launch_args(), stdin=subprocess.PIPE,
+            command = self._launch_args()
+        except Exception:
+            log.exception("settings: unable to prepare the companion command")
+            self._cleanup(session, failure="launchFailed")
+            return
+        try:
+            process = self._popen(command, stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
                 errors="strict", bufsize=1, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             session.process = process
@@ -232,7 +242,7 @@ class SettingsHost:
                                  (self._stderr, "settings-log"), (self._poll, "settings-state")):
                 self._thread(target, session, name)
         except Exception:
-            log.exception("settings: unable to start WinUI companion at %s", executable_path())
+            log.exception("settings: unable to start companion at %s", command[0])
             self._cleanup(session, failure="launchFailed")
 
     def _write(self, session):
@@ -550,7 +560,8 @@ class SettingsHost:
 
     def _command(self, session, name, args):
         fields = dict(setGlobal={"key", "value"}, setDevice={"deviceKey", "field", "value"},
-            setProvider={"name", "enabled"}, setIconContent={"mode"}, selectDevice={"deviceKey"})
+            setProvider={"name", "enabled"}, setIconContent={"mode"}, selectDevice={"deviceKey"},
+            importIcon={"deviceKey", "path"})
         actions = dict(refresh="refresh", diagnostics="diagnostics", checkUpdate="check_update", startUpdate="start_update",
             openData="open_data", openProject="open_project", openIssue="open_issue",
             quit="quit", showWhatsNew="show_whats_new")
@@ -563,13 +574,18 @@ class SettingsHost:
             if not isinstance(key, str) or key not in GLOBAL_KEYS | {"autostart"}:
                 raise ValueError("unknown global setting")
             self.controller.set_global(key, args["value"])
-        elif name in ("setDevice", "selectDevice"):
+        elif name in ("setDevice", "selectDevice", "importIcon"):
             key = args["deviceKey"]
             if not isinstance(key, str) or key not in [d["key"] for d in self.controller.snapshot()["devices"]]:
                 raise ValueError("device no longer available")
             if name == "selectDevice":
                 with self._lock:
                     session.device_key = key
+            elif name == "importIcon":
+                path = args["path"]
+                if not isinstance(path, str) or not 1 <= len(path) <= 4096 or "\0" in path:
+                    raise ValueError("invalid icon path")
+                self.controller.import_custom_icon(key, path)
             else:
                 if not isinstance(args["field"], str):
                     raise ValueError("invalid device field")

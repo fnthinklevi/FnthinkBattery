@@ -1,11 +1,12 @@
 # Building FnthinkBattery
 
-Run `scripts/build_exe.bat` from the repository root on Windows. Install .NET SDK
-10.0.404 first; `ui/global.json` disables SDK roll-forward. Local packaging uses the
-Python interpreter you invoke and records its version. CI packages with exactly
-Python 3.12.10, the available Windows binary release for the existing 3.12 build
-line; this is a toolchain pin, not a claim that it contains every later source-only
-Python security fix. A Python runtime upgrade needs its own package validation.
+Run `scripts/build_exe.bat` from the repository root on Windows. Python 3.12 or
+newer with Tk 8.6 is the only toolchain; there is no .NET SDK, MSBuild or native
+compiler step. Local packaging uses the Python interpreter you invoke and records
+its version. CI packages with exactly Python 3.12.10, the available Windows binary
+release for the existing 3.12 build line; this is a toolchain pin, not a claim that
+it contains every later source-only Python security fix. A Python runtime upgrade
+needs its own package validation.
 
 The local builder installs `requirements/requirements-build.txt` into a fresh build-only
 environment with mandatory hashes and binary wheels. Existing global packages
@@ -22,70 +23,19 @@ stable release of the same numeric version only when running its preview.
 Preview What's new reads the bundled `[Unreleased]` changelog without requesting
 an unpublished stable tag. Stable tags and update parsing remain numeric.
 
-## Native Settings
+## Settings window
 
-`scripts/build_settings.ps1` defaults to `-PublishMode Auto`: self-contained
-Release without the verification harness uses NativeAOT. Debug, explicit
-Release verification (`-EnableVerification`) and framework-dependent
-(`-SelfContained $false`) builds use the managed JIT runtime. `-PublishMode Jit`
-is an explicit development fallback; `-PublishMode Aot` rejects those unsupported
-combinations. Direct project builds evaluate the same mode policy.
+`fnthink/settings/` is a tkinter application. `fnthink_battery.pyw --settings`
+starts it with the JSON Lines protocol on inherited standard handles; the tray
+process owns the child and sends `state`, `show`, `shutdown` and receives
+`command`, `catalog`, `preview`, `visibility` and `closing`. The window is part of
+the same frozen executable, so there is no separate settings binary to publish,
+sign or bundle. `python fnthink_battery.pyw --settings` is useful for protocol
+work; it waits for a parent unless a test harness drives it.
 
-The publisher restores with committed locks, checks the complete signed NuGet
-archives, then publishes without a second restore. It validates a fresh staging
-tree before replacing the previous output. A failed restore, toolchain check,
-compile or promotion preserves the old publication. Keep the complete published
-folder: do not manually remove DLLs or language/image/font resources to reduce
-size. Normal Release excludes the fixture harness; Debug retains it by default.
-
-The project pins .NET runtime/targeting pack 10.0.15, SDK 10.0.404 and Windows SDK
-package 10.0.26100.57. AOT uses `packages.aot.true.lock.json` plus
-`packages.aot.archives.lock.json`. Managed self-contained and framework-dependent
-builds use `packages.true.lock.json` / `packages.false.lock.json` and their
-existing `packages.archives.lock.json`. The archive manifests pin SHA-512 of the
-complete signed `.nupkg`, including SDK PackageDownload inputs omitted by the
-NuGet dependency graph. These raw hashes differ from NuGet's contentHash.
-
-Native compilation acquires a build-only MSVC 14.44 Hostx64/Targetx64 toolchain
-and Windows SDK C++ x64 libraries from committed raw SHA-256/size pins in
-`scripts/settings-aot-toolchain.lock.json`. The helper validates safe bounded
-archive paths and Microsoft Authenticode for executable inputs before use. It
-extracts data into an owned cache; it does not install Visual Studio, run an
-installer, modify the registry or persist PATH/LIB/INCLUDE. The native tools,
-SDK and caches are never bundled with FnthinkBattery. Normal Release uses generated
-JSON metadata, explicit dynamic-XAML roots and the derived window-presenter
-factory. Keep the `OverlappedPresenter` entry in `DynamicXaml.Descriptors.xml`: it
-is needed when a native API returns the base presenter type. Startup validates
-the custom frame rather than silently skipping it. JIT QA retains reflection.
-
-The default native-tool cache is `.build/settings-aot-toolchain`.
-`-ToolchainCache` selects a dedicated local build directory, and
-`-OfflineToolchain` refuses a missing archive. CI uses a cache under RUNNER_TEMP.
-The default NuGet feed is `ui/NuGet.Config`; an explicit `-NuGetConfig`
-and `-PackagesDirectory` can select an offline feed/cache. For example:
-
-```powershell
-./scripts/build_settings.ps1 -ToolchainCache D:/build-cache/fnthink-settings-aot
-./scripts/build_settings.ps1 -PublishMode Jit
-./scripts/build_settings.ps1 -EnableVerification
-```
-
-Ordinary builds never regenerate locks. A deliberate dependency/toolchain update
-must review source/version changes and every affected mode's graph/archive pins
-together, using the pinned SDK. Restore AOT with `-p:PublishAot=true`, managed
-self-contained with `-p:PublishAot=false -p:SelfContained=true`, and
-framework-dependent with `-p:PublishAot=false -p:SelfContained=false`, supplying
-the corresponding NuGetLockFilePath. Only for that deliberate update use
-`-p:RestoreLockedMode=false --force-evaluate`; retain `--runtime win-x64`. Record
-raw complete-archive hashes and any SDK download inputs. Never change a hash to
-bypass an ordinary failed build. Validate the supported publisher in each mode
-and run the full tests after reviewing the resulting lock diff.
-
-Primary and Python compatibility CI jobs set up the exact SDK before unit tests.
-Offline console tests compare the real protocol modules with 73 independent JSON
-goldens and seven stdin/stdout records, without WinUI, devices or network.
-Release native symbols remain under `**/native/FnthinkBattery.Settings.pdb` in
-intermediate output and are uploaded as a separate 90-day CI artifact.
+The build includes `assets/fonts` for the wordmark, the filtered Iconify data and
+the licence texts. Pillow's AVIF decoder is excluded: the app opens PNG, ICO and
+JPEG only, and the extension alone is 7.5 MB unpacked.
 
 ## Installer
 

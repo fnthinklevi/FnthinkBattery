@@ -41,7 +41,7 @@ complete license texts, including additional notices and modifications.
 - `fnthink/_svg_windows.py`: Windows Direct2D SVG rasterization on a software WARP
   device, without a browser, UI dispatcher or bundled graphics library.
 - `fnthink/iconify_host.py`: one bounded, cancellable worker per settings session;
-  separate catalogue IPC responses, with stale-response suppression in WinUI.
+  separate catalogue IPC responses, with stale-response suppression in the tkinter browser.
 - `SettingsController` binds a verified local asset to a stable device key.
   `App.icon_render_state` includes its immutable ID in the existing art cache.
 - `icons.render(..., custom_glyph=...)` composites only the central mask after
@@ -60,16 +60,16 @@ Reuse still requires matching current registry evidence and renderer policy.
 Closing Settings detaches its catalog jobs so their callbacks cannot keep the
 retired session and process alive until cyclic garbage collection runs.
 No SVG bodies are bundled. Search matches names rather than remote keyword tags.
-Each page contains up to 50 safe previews, and GridView containers are virtualized.
+Each page contains up to 50 safe previews, and tiles are rebuilt on resize and page changes.
 Browse previews rasterize at 128/256/512 pixels; only Details/Apply prepares a
 1024-pixel master, and only an applied selection persists it.
 
 Only the visible page's sources are fetched on the foreground lane. A separate
 cancellable lane prepares neighboring pages and pushes their completed PNGs to
-WinUI for asynchronous bitmap decoding before navigation. Ready pages switch by
+tkinter for decoding before navigation. Ready pages switch by
 reusing decoded images; an in-flight neighbor request is promoted without
 cancelling and repeating its network work. A new query does not wait for an old
-speculative query. Native tiles use O(1) lookup and keep at most three 50-item
+speculative query. Tk tiles use O(1) lookup and keep at most three 50-item
 pages around the current page. Ring-state, theme and DPI changes invalidate
 those previews without losing the search text or focus.
 
@@ -96,7 +96,7 @@ this cap and provides stable page numbers and exact candidate totals. SVG safety
 and live source/license checks still run before a symbol can be displayed or used.
 New or changed upstream artwork requires registry review.
 
-Queries are debounced in WinUI. HTTPS requests retain response-size limits,
+Queries are debounced in the tkinter browser. HTTPS requests retain response-size limits,
 timeouts, cancellation checks and `429` backoff, with at most four concurrent
 requests across foreground and background work. A settings session reuses bounded
 verified HTTPS connections, supports HTTP CONNECT proxies, and falls back to the

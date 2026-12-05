@@ -1,13 +1,8 @@
-# Settings glyphs
+# Phone artwork
 
-Official Lucide outline SVGs from `lucide-static@1.17.0` are vendored unchanged.
-`sources.json` records each upstream URL and SHA-256. License:
-[`lucide-1.17.0-LICENSE.txt`](../../../docs/licenses/lucide-1.17.0-LICENSE.txt).
+`lucide-smartphone.svg` is the official Lucide outline also used by the tray
+phone pictogram. It is byte-identical to `assets/artwork/tray/lucide-smartphone.svg`
+and is kept here only because the artwork provenance test compares the two copies.
+The tkinter settings window does not render this SVG directly.
 
-The native WinUI 3 companion renders these outlines as vector geometry in
-`ui/FnthinkBattery.Settings/Lucide.cs`. The Python backend supplies tray preview
-images separately. Settings do not use a Pillow glyph atlas.
-
-Run `python -m unittest discover -s tests -p test_settings_sources.py` to check
-the pinned SVG hashes and source geometry offline. The native project bundles
-its static fonts and SIL OFL licenses directly from `assets/fonts`.
+License: [`lucide-1.17.0-LICENSE.txt`](../../../docs/licenses/lucide-1.17.0-LICENSE.txt).

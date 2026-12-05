@@ -189,9 +189,7 @@ begin
     Exit;                         { Unknown identity must never authorize a kill. }
   SetLength(Image, Characters);
   Image := ExpandFileName(Image);
-  Result := (CompareText(Image, ExpandFileName(ExpandConstant('{app}\{#AppExe}'))) = 0) or
-            (CompareText(Image, ExpandFileName(ExpandConstant(
-              '{app}\_internal\settings-ui\FnthinkBattery.Settings.exe'))) = 0);
+  Result := CompareText(Image, ExpandFileName(ExpandConstant('{app}\{#AppExe}'))) = 0;
 end;
 
 function CloseApp(): String;
@@ -255,7 +253,7 @@ begin
             if InstallerWait(Handles[I], 0) <> 0 then
               Result := ErrorText;
       { TerminateProcess is asynchronous. One shared deadline bounds waiting
-        for both verified executable paths, including Settings. }
+        for every verified process handle. }
       Deadline := InstallerTicks() + 5000;
       for I := 0 to GetArrayLength(Handles) - 1 do
       begin

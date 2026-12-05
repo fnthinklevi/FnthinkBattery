@@ -96,8 +96,8 @@ class ReleasePermissionsTests(unittest.TestCase):
         concurrency = text.split("concurrency:\n", 1)[1].split("\npermissions:", 1)[0]
         self.assertIn("github.run_id", concurrency)
         self.assertIn("cancel-in-progress: false", concurrency)
-        artifact_names = re.findall(r"(?m)^          name: (FnthinkBattery-(?:Settings-symbols|pre-release-assets)-.+)$", text)
-        self.assertEqual(len(artifact_names), 2)
+        artifact_names = re.findall(r"(?m)^          name: (FnthinkBattery-pre-release-assets-.+)$", text)
+        self.assertEqual(len(artifact_names), 1)
         for name in artifact_names:
             self.assertIn("github.run_id", name)
             self.assertIn("github.run_attempt", name)

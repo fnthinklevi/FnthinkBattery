@@ -7,6 +7,12 @@ Earlier entries, from before the FnthinkBattery naming, stay in CHANGELOG.md.
 
 ## [Unreleased]
 
+### Added
+
+- Devices can import a local SVG, PNG or ICO as a device icon. The file is
+  validated and normalised to the same 1024 px tray master as the Iconify
+  catalogue, stored in the data directory, and restored offline.
+
 ### Changed
 
 - The bundled Iconify catalogue is curated: 24 collections with 99,843 names
@@ -18,6 +24,12 @@ Earlier entries, from before the FnthinkBattery naming, stay in CHANGELOG.md.
   and JPEG artwork only, and the plugin is 7.5 MB unpacked, about 1.8 MB in the
   installer. Opening an AVIF file now reports an unknown format instead of
   decoding it.
+- Settings now run in a tkinter window inside `FnthinkBattery.exe --settings`
+  instead of a separate C# WinUI companion. The .NET SDK, Windows App SDK
+  publish tree, NuGet/AOT toolchain and native settings symbols are gone from
+  the build, and the installer no longer looks for a second executable. Pages,
+  colour themes, keyboard navigation, high-contrast colours and the icon browser
+  keep the existing JSON Lines protocol.
 
 ## [1.0.1] - 2026-11-29
 

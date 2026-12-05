@@ -17,7 +17,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 HELPER = ROOT / "tools/verify_test_signed_payload.ps1"
 PWSH = shutil.which("pwsh") or shutil.which("pwsh.exe")
-OWN = ("FnthinkBattery.exe", "_internal/settings-ui/FnthinkBattery.Settings.exe")
+OWN = ("FnthinkBattery.exe",)
 THUMBPRINT = "A" * 40
 
 
@@ -67,9 +67,6 @@ namespace Fnthink {
 function global:Get-AuthenticodeSignature {
     param([string]$LiteralPath)
     $signer=$env:FAKE_SIGNER
-    if($env:FAKE_BAD_SECOND -eq 'true' -and [IO.Path]::GetFileName($LiteralPath) -eq 'FnthinkBattery.Settings.exe') {
-        $signer='B'*40
-    }
     $certificate = if($env:FAKE_NULL_CERT -eq 'true') {$null} else {
         [pscustomobject]@{Thumbprint=$signer}
     }
@@ -115,7 +112,7 @@ class SignedPayloadTests(unittest.TestCase):
             self.write(self.destination, relative, original)
             self.write(self.signed, relative, self.expected_signed[relative])
         self.write(self.destination, "_internal/vendor.dll", b"THIRD-PARTY-BYTES\0\xff")
-        self.write(self.destination, "_internal/settings-ui/dependency.dll", b"NATIVE-DEPENDENCY")
+        self.write(self.destination, "_internal/vendor-runtime.dat", b"NATIVE-DEPENDENCY")
         self.write(self.destination, ".hidden-resource", b"HIDDEN-DEPENDENCY")
         self.initial = self.snapshot(self.destination)
         self.inventory.write_text(json.dumps({name: hashlib.sha256(data).hexdigest()
@@ -145,7 +142,7 @@ class SignedPayloadTests(unittest.TestCase):
 
     def invoke(self, *, status="NotTrusted", signer=THUMBPRINT, thumbprint=THUMBPRINT,
                signature_type="Authenticode", null_certificate=False, installer=None,
-               unsigned_installer=None, bad_second=False, native_status=None,
+               unsigned_installer=None, native_status=None,
                signing_mode='Test', production_pin='', internal_manifest='', signature_path='', timestamp=False,
                inno_helper='', unsigned_inno_helper=''):
         if native_status is None:
@@ -153,7 +150,6 @@ class SignedPayloadTests(unittest.TestCase):
         environment = dict(os.environ, PSExecutionPolicyPreference="Bypass",
             TEST_CERT_THUMBPRINT=thumbprint, FAKE_SIGNER=signer, FAKE_STATUS=status,
             FAKE_TYPE=signature_type, FAKE_NULL_CERT=str(null_certificate).lower(),
-            FAKE_BAD_SECOND=str(bad_second).lower(),
             FAKE_TRUST_RESULT=str(native_status),
             SIGNING_MODE=signing_mode, PRODUCTION_PIN=production_pin, INTERNAL_MANIFEST=str(internal_manifest),
             SIGNATURE_PATH=str(signature_path),
@@ -197,11 +193,8 @@ class SignedPayloadTests(unittest.TestCase):
         directory.mkdir()
         self.assert_rejected()
 
-    def test_missing_or_wrong_relative_owned_path_is_rejected(self):
-        path = self.signed / OWN[1]
-        path.unlink()
-        self.assert_rejected()
-        self.write(self.signed, "FnthinkBattery.Settings.exe", self.expected_signed[OWN[1]])
+    def test_missing_owned_executable_is_rejected(self):
+        (self.signed / OWN[0]).unlink()
         self.assert_rejected()
 
     def test_wrong_signer_missing_certificate_and_bad_pin_are_rejected(self):
@@ -209,9 +202,6 @@ class SignedPayloadTests(unittest.TestCase):
                         dict(thumbprint=""), dict(thumbprint="A" * 39)):
             with self.subTest(options=options):
                 self.assert_rejected(**options)
-
-    def test_second_pe_signer_failure_does_not_partially_overlay_the_first(self):
-        self.assert_rejected(bad_second=True)
 
     def test_hash_mismatch_and_every_nonaccepted_signature_status_are_rejected(self):
         for status in ("HashMismatch", "NotSigned", "UnknownError", "NotSupportedFileFormat",
@@ -228,7 +218,7 @@ class SignedPayloadTests(unittest.TestCase):
 
     def test_untrusted_root_cannot_replace_the_embedded_signer_pin(self):
         for options in (dict(signer="B" * 40), dict(null_certificate=True),
-                        dict(signature_type="Catalog"), dict(bad_second=True)):
+                        dict(signature_type="Catalog")):
             with self.subTest(options=options):
                 self.assert_rejected(status="UnknownError", native_status=-2146762487, **options)
 
