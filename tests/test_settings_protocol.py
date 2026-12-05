@@ -1,6 +1,7 @@
 import io
 import json
 import unittest
+from unittest import mock
 
 from fnthink.settings import protocol
 from fnthink.settings.protocol import MAX_MESSAGE, ProtocolError, SettingsClient, decode, encode
@@ -119,6 +120,22 @@ class RequestTests(unittest.TestCase):
     def test_closing_message(self):
         self.client.closing()
         self.assertEqual(self.sent()[-1], {"type": "closing"})
+
+
+class StreamTests(unittest.TestCase):
+    def test_explicit_streams_skip_the_standard_handles(self):
+        with mock.patch.object(protocol, "standard_streams", side_effect=AssertionError("unused")):
+            client = SettingsClient(reader=io.StringIO(""), writer=io.StringIO(""))
+        self.assertIsNotNone(client)
+
+    def test_missing_standard_stream_raises(self):
+        with mock.patch.object(protocol, "standard_streams", return_value=(None, io.StringIO())):
+            with self.assertRaises(ProtocolError):
+                SettingsClient()
+
+    def test_open_standard_is_none_on_other_platforms(self):
+        with mock.patch.object(protocol.sys, "platform", "linux"):
+            self.assertIsNone(protocol._open_standard(-10, "r"))
 
 
 class PollTests(unittest.TestCase):

@@ -11,6 +11,7 @@ fixed. Keep them in sync with ``fnthink/settings_host.py``.
 from __future__ import annotations
 
 import json
+import os
 import queue
 import sys
 import threading
@@ -46,6 +47,39 @@ def decode(line: str) -> dict:
     return message
 
 
+def _open_standard(handle_id: int, mode: str):
+    """Wrap a Win32 standard handle when Python's own stream is None.
+
+    A windowed executable (pythonw, PyInstaller --noconsole) sets sys.stdin and
+    sys.stdout to None even when the parent passed real pipes. The handles are
+    still there; open them so the protocol works in the packaged app too.
+    """
+    if sys.platform != "win32":
+        return None
+    try:
+        import ctypes
+        import msvcrt
+
+        kernel32 = ctypes.windll.kernel32
+        kernel32.GetStdHandle.restype = ctypes.c_void_p
+        handle = kernel32.GetStdHandle(handle_id)
+        invalid = ctypes.c_void_p(-1).value
+        if not handle or handle == invalid:
+            return None
+        flags = os.O_RDONLY if "r" in mode else 0
+        descriptor = msvcrt.open_osfhandle(int(handle), flags)
+        return open(descriptor, mode, encoding="utf-8", newline="", buffering=1)
+    except (ImportError, OSError, ValueError):
+        return None
+
+
+def standard_streams():
+    """The protocol streams, rebuilt from the OS handles when Python dropped them."""
+    reader = sys.stdin if sys.stdin is not None else _open_standard(-10, "r")
+    writer = sys.stdout if sys.stdout is not None else _open_standard(-11, "w")
+    return reader, writer
+
+
 class SettingsClient:
     """Blocking handshake, then a reader thread feeding a queue for the UI.
 
@@ -55,8 +89,14 @@ class SettingsClient:
     """
 
     def __init__(self, reader=None, writer=None):
-        self._reader = reader if reader is not None else sys.stdin
-        self._writer = writer if writer is not None else sys.stdout
+        if reader is None or writer is None:
+            standard_reader, standard_writer = standard_streams()
+            reader = reader if reader is not None else standard_reader
+            writer = writer if writer is not None else standard_writer
+        self._reader = reader
+        self._writer = writer
+        if self._reader is None or self._writer is None:
+            raise ProtocolError("settings process has no stdin/stdout pipe")
         self._write_lock = threading.Lock()
         self._incoming: "queue.Queue[dict]" = queue.Queue()
         self._closed = threading.Event()
