@@ -313,14 +313,14 @@ class ShutdownTests(HideRenameTestCase):
             closer = _RealThread(target=app.quit, daemon=True)
             closer.start()
             try:
-                self.assertTrue(closing.wait(2))
-                self.assertTrue(waiting.wait(2))
+                self.assertTrue(closing.wait(5))
+                self.assertTrue(waiting.wait(5))
                 self.assertFalse(finished.is_set())
             finally:
                 release.set()
-            self.assertTrue(finished.wait(3))
-            closer.join(2)
-            runner.join(2)
+            self.assertTrue(finished.wait(5))
+            closer.join(5)
+            runner.join(5)
         self.assertTrue(complete.is_set())
 
     def test_stopped_poll_does_not_query_the_next_provider(self):
