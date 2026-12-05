@@ -148,12 +148,12 @@ fnthink/settings/
 
 ## 8. 图标库 16 MB（最后处理，可独立决策）
 
-现状：207 个图标集 manifest，15.97 MB，gzip 已压缩，实测压缩比 1.00，1:1 计入安装包。
+现状（2026-12-05 已执行 A）：24 个图标集、99,843 个图标、**3.81 MB** manifest。原 207 套 / 15.72 MB，删除 183 套 / 11.92 MB；原始数据备份在 `.build/iconify-data-backup-20261205`（gitignore，不入库）。
 
 三个方向：
 
-**A. 简化（推荐）**
-精选 10–15 个常用集（约 0.8–1.2 MB），保留完全离线搜索；其余集不提供。安装包 −15 MB。工作量 3–5 天（白名单改 `tools/update_iconify_registry.py` + spec + 文案）。
+**A. 简化（已执行）**
+保留 24 个常用集（3.81 MB），完全离线搜索不变；其余集不再打包。安装包预计 −11～12 MB，待下一次构建复核。
 
 **B. 在线**
 只保留 registry，manifest 按需从 `api.iconify.design` 拉取并缓存。安装包 −16 MB，但离线搜索失效，需改 `docs/features.md` 的 “Selections work offline” 承诺与 UI 提示。工作量 5–7 天（缓存、超时、失败降级）。

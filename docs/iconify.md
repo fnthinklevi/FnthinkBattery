@@ -109,12 +109,14 @@ the [official API documentation](https://iconify.design/docs/api/).
 
 ## License policy
 
-The mandatory allowlist covers 207 verified collections with 400,056 approved
-icon names and full source hashes. MIT, Apache 2.0, ISC, BSD, CC0 and CC BY grants
+The bundled allowlist covers 24 curated collections with 99,843 approved icon
+names and full source hashes. MIT, Apache 2.0, ISC, BSD, CC0 and CC BY grants
 are included where their actual artwork scope and notices are confirmed.
-Attribution-required licenses remain eligible. All 276 collections in the pinned
-Iconify snapshot have an explicit decision in
-`fnthink/iconify_data/audit_report.json`; 69 remain excluded for unverified,
+Attribution-required licenses remain eligible. Decorative and duplicate families
+(for example the 27 `withicons` themes and the 21 `streamline` variants) were
+dropped from the bundle to keep the installer small. `audit_sources.json` still
+pins the full 276-collection review, and `audit_report.json` keeps a decision for
+the bundled collections plus the 69 explicit exclusions for unverified,
 restricted or ambiguous artwork rights, unsupported license obligations. There is no six-collection cap or user bypass switch. There are no independent
 brand, logo, Bluetooth, filename or category exclusions. Copyright-license scope
 exceptions and unverified per-icon grants remain excluded on that basis alone.

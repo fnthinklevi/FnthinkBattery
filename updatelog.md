@@ -7,6 +7,14 @@ Earlier entries, from before the FnthinkBattery naming, stay in CHANGELOG.md.
 
 ## [Unreleased]
 
+### Changed
+
+- The bundled Iconify catalogue is curated: 24 collections with 99,843 names
+  instead of 207 collections with 400,056 names. Decorative and duplicate
+  families (the `withicons` themes, the `streamline` variants and similar) were
+  removed, cutting about 11.9 MB of manifests from the installer. The pinned
+  review for the full catalogue stays in `fnthink/iconify_data/audit_sources.json`.
+
 ## [1.0.1] - 2026-11-29
 
 ### Added
