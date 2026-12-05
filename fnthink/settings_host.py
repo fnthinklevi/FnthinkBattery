@@ -33,6 +33,27 @@ def executable_path():
     return Path(override) if override else Path(__file__).resolve().parent.parent / ".build" / "settings-ui" / "FnthinkBattery.Settings.exe"
 
 
+def settings_python_enabled() -> bool:
+    """Stage gate: FNTHINKBATTERY_SETTINGS_PY=1 draws the window with tkinter.
+
+    Default stays on the native companion until the Python pages reach parity,
+    then PR4 flips the default and deletes the C# project.
+    """
+    return os.environ.get("FNTHINKBATTERY_SETTINGS_PY", "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def python_settings_command():
+    """Start fnthink.settings in a fresh process, frozen or from sources."""
+    if getattr(sys, "frozen", False):
+        return [sys.executable, "--settings"]
+    interpreter = Path(sys.executable)
+    windowed = interpreter.with_name("pythonw.exe")
+    if windowed.is_file():
+        interpreter = windowed
+    script = Path(__file__).resolve().parent.parent / "fnthink_battery.pyw"
+    return [str(interpreter), str(script), "--settings"]
+
+
 def allow_companion_foreground(process_id):
     """Transfer this user activation to our companion, never to all processes."""
     if sys.platform != "win32" or type(process_id) is not int or not 0 < process_id < 0xFFFFFFFF:
@@ -193,7 +214,7 @@ class SettingsHost:
         data_dir = context.get("data_dir") if isinstance(context, dict) else None
         if data_dir is None:
             data_dir = self.controller.snapshot().get("data_dir")
-        args = [str(executable_path())]
+        args = python_settings_command() if settings_python_enabled() else [str(executable_path())]
         if data_dir:
             args.extend(("--data-dir", str(Path(data_dir).resolve())))
         return args
@@ -220,7 +241,13 @@ class SettingsHost:
 
     def _launch(self, session):
         try:
-            process = self._popen(self._launch_args(), stdin=subprocess.PIPE,
+            command = self._launch_args()
+        except Exception:
+            log.exception("settings: unable to prepare the companion command")
+            self._cleanup(session, failure="launchFailed")
+            return
+        try:
+            process = self._popen(command, stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
                 errors="strict", bufsize=1, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             session.process = process
@@ -232,7 +259,7 @@ class SettingsHost:
                                  (self._stderr, "settings-log"), (self._poll, "settings-state")):
                 self._thread(target, session, name)
         except Exception:
-            log.exception("settings: unable to start WinUI companion at %s", executable_path())
+            log.exception("settings: unable to start companion at %s", command[0])
             self._cleanup(session, failure="launchFailed")
 
     def _write(self, session):
