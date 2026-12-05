@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from .. import theme
+from ..preview import PreviewCard
 from .base import Page
 
 
@@ -10,6 +11,8 @@ class IconsPage(Page):
 
     def build(self) -> None:
         ctx = self.ctx
+        self.preview = PreviewCard(self.body, ctx, False)
+        self.preview.pack(fill="x", pady=(0, theme.px(6, ctx.scale)))
         self.section("settings.display")
         card = self.card(ctx.tr("settings.display_position"), hint=ctx.tr("settings.display_hint"))
         self.position = self.choice([], ctx.setting("display_mode", "taskbar"),
@@ -103,3 +106,7 @@ class IconsPage(Page):
             self.badges_card.pack(fill="x", pady=(0, theme.px(6, ctx.scale)), before=self.animation_card)
         elif not percent and self.badges_card.winfo_manager():
             self.badges_card.pack_forget()
+        self.preview.refresh(state)
+
+    def handle_preview(self, message: dict) -> None:
+        self.preview.handle(message)

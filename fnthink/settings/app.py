@@ -114,6 +114,8 @@ class SettingsApp:
                 self.window.show_error(str(text))
         elif kind == "catalog":
             self.window.handle_catalog(message)
+        elif kind == "preview":
+            self.window.handle_preview(message)
         elif kind == "shutdown":
             self._shutdown()
         elif kind == "transportClosed":

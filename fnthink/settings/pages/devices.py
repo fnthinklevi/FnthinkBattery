@@ -5,6 +5,7 @@ import tkinter as tk
 
 from .. import theme
 from ..catalog import IconCatalog
+from ..preview import PreviewCard
 from ..widgets import ActionButton, Card, Choice, Toggle
 from .base import Page
 
@@ -30,6 +31,8 @@ class DevicesPage(Page):
                                        font=ctx.fonts["text"], anchor="w")
             self.no_devices.pack(fill="x", pady=theme.px(8, ctx.scale))
         else:
+            self.preview = PreviewCard(self.body, ctx, True)
+            self.preview.pack(fill="x", pady=(0, theme.px(6, ctx.scale)))
             self._build_device(device)
 
         self.section("settings.compatibility")
@@ -61,11 +64,6 @@ class DevicesPage(Page):
     def _build_device(self, device: dict) -> None:
         ctx = self.ctx
         self.section("settings.device")
-
-        preview = Card(self.body, ctx.palette, ctx.fonts, ctx.scale,
-                       title=str(device.get("name", "")), hint=str(device.get("description", "")))
-        preview.pack(fill="x", pady=(0, theme.px(6, ctx.scale)))
-        self.device_widgets["preview"] = preview
 
         editor_card = self.card(ctx.tr("settings.rename"))
         editor = tk.Frame(editor_card.control_slot, bg=ctx.palette.surface_hover)
@@ -158,10 +156,9 @@ class DevicesPage(Page):
             if self.root_focus_is_not(entry):
                 entry.delete(0, "end")
                 entry.insert(0, str(device.get("name", "")))
-        preview = self.device_widgets.get("preview")
+        preview = getattr(self, "preview", None)
         if preview is not None:
-            preview.set_title(str(device.get("name", "")))
-            preview.set_hint(str(device.get("description", "")))
+            preview.refresh(state)
         catalog = self.device_widgets.get("catalog")
         if catalog is not None:
             catalog._refresh_current()
@@ -180,6 +177,11 @@ class DevicesPage(Page):
         catalog = self.device_widgets.get("catalog")
         if catalog is not None:
             catalog.suspend()
+
+    def handle_preview(self, message: dict) -> None:
+        preview = getattr(self, "preview", None)
+        if preview is not None:
+            preview.handle(message)
 
     def _device_options(self):
         hidden = self.ctx.tr("settings.hidden")

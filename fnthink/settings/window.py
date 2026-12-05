@@ -331,6 +331,13 @@ class SettingsWindow:
                 catalog.handle(message)
                 return
 
+    def handle_preview(self, message: dict) -> None:
+        for name in ("devices", "icons"):
+            page = self.pages.get(name)
+            handler = getattr(page, "handle_preview", None)
+            if handler is not None:
+                handler(message)
+
     def text(self, key: str, fallback: str | None = None) -> str:
         value = self.labels.get(key) if isinstance(self.labels, dict) else None
         if isinstance(value, str) and value:

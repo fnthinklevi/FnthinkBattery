@@ -65,7 +65,8 @@ class FakeClient:
         return self.last_catalog
 
     def preview(self, device_key, transition=False):
-        return 0
+        self.last_preview = getattr(self, "last_preview", 0) + 1
+        return self.last_preview
 
     def visibility(self, visible, request_id=None):
         pass
@@ -217,6 +218,15 @@ class PageTests(unittest.TestCase):
             "total": 2, "pageCount": 1, "hasMore": False,
         })
         self.assertEqual(catalog._tile_widgets, [])
+
+    def test_device_preview_renders_80px(self):
+        page = self.page("devices")
+        request = self.client.last_preview
+        self.window.handle_preview({"type": "preview", "id": request, "deviceKey": "k1",
+                                    "size": 80, "png": make_png(80)})
+        self.assertIsNotNone(page.preview._photo)
+        self.assertEqual(page.preview._photo.width(), 80)
+        self.assertEqual(page.preview.image.cget("image"), str(page.preview._photo))
 
     def test_advanced_provider_toggle(self):
         page = self.page("advanced")
