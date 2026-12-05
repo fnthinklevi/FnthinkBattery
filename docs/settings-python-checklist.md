@@ -124,7 +124,7 @@
 | PR2 | 控件库 A5 + 六页 A6–A11；Iconify 浏览器与 80 px 预览 | 已推送（`feat/settings-python-pages`），待开 PR |
 | PR3 | 效果层 A3 + 无障碍 A12 | DWM 效果、fade、高对比度、焦点环与键盘导航已实现；阴影/交叉淡入等待后续打磨 |
 | PR4 | 接线与删除 C#（B2–B6、C1–C6、D1–D4） | 已完成主体并推送（`feat/settings-python-cutover`）：设置始终走 Python，C# 工程/构建/打包与 CI 引用已删除；冻结包已用 Tk 8.6 构建并通过设置窗口冒烟 |
-| PR5 | 打包瘦身与发布验收（D5–D6） | 进行中：纯 Python + Tk 解压实测 42.98 MB / 1,044 文件；本地自定义图标导入已落地，发布签名与体积验收待完成 |
+| PR5 | 打包瘦身与发布验收（D5–D6） | 进行中：纯 Python + Tk 解压实测 43.01 MB / 1,044 文件；本地自定义图标导入已落地，发布签名与体积验收待完成 |
 
 PR1 的验收口径：`--settings` 由 `fnthink.settings` 绘制，协议握手、`visibility`、`shutdown`、窗口状态回写与 12 字段格式均有单测覆盖。
 PR4 删除开关后不再保留 C# 回退；若需回滚，按 PR 粒度回退提交即可。构建脚本在 Analysis 前调用 `verify_tk()`，拒绝没有 Tcl/Tk 数据的解释器，避免再次产出无法打开设置窗口的包。
