@@ -120,12 +120,15 @@
 
 | PR | 内容 | 状态 |
 |---|---|---|
-| PR1 | `fnthink/settings/` 包骨架：`protocol.py`、`window_state.py`、`theme.py`、`window.py`、`app.py`；`--settings` 入口 | 已推送，PR #1 待评审 |
-| PR2 | 控件库 A5 + 六页 A6–A11；Iconify 浏览器与 80 px 预览 | 已推送（`feat/settings-python-pages`），待开 PR |
+| PR1 | `fnthink/settings/` 包骨架：`protocol.py`、`window_state.py`、`theme.py`、`window.py`、`app.py`；`--settings` 入口 | 已随 PR #3 合并 |
+| PR2 | 控件库 A5 + 六页 A6–A11；Iconify 浏览器与 80 px 预览 | 已随 PR #3 合并 |
 | PR3 | 效果层 A3 + 无障碍 A12 | DWM 效果、fade、高对比度、焦点环与键盘导航已实现；阴影/交叉淡入等待后续打磨 |
-| PR4 | 接线与删除 C#（B2–B6、C1–C6、D1–D4） | 已完成主体并推送（`feat/settings-python-cutover`）：设置始终走 Python，C# 工程/构建/打包与 CI 引用已删除；冻结包已用 Tk 8.6 构建并通过设置窗口冒烟 |
-| PR5 | 打包瘦身与发布验收（D5–D6） | 进行中：纯 Python + Tk 解压 43.01 MB / 1,044 文件，安装包 21.13 MB（已回到目标线）；本地自定义图标导入已落地，版本号、签名与发布验收待完成 |
+| PR4 | 接线与删除 C#（B2–B6、C1–C6、D1–D4） | 已随 PR #3 合并：设置始终走 Python，C# 工程/构建/打包与 CI 引用已删除；冻结包已用 Tk 8.6 构建并通过设置窗口冒烟 |
+| PR5 | 打包瘦身与发布验收（D5–D6） | 进行中：纯 Python + Tk 解包 43.01 MB / 1,044 文件，安装包 21.13 MB（目标线已达成）；版本号已改为 1.1.0，未签名安装包已验证，签名与发布验收待 SignPath |
+
+实际 GitHub PR 编号与本计划的对应关系：计划 PR1–PR4 全部由 PR #3 合并，计划 PR5 是 Release PR #4。`main` 仍停在 1.0.1；`pre-release` 已包含 1.1.0 的全部提交。
+
+本地 1.1.0 未签名安装包：`dist/FnthinkBattery-1.1.0-setup.exe`，22,156,810 字节（21.13 MiB），SHA-256 `09872A4ABB3A3133BF41FCF607926C192C9DA4AB358CEF67CCE74CFF336F0430`。
 
 PR1 的验收口径：`--settings` 由 `fnthink.settings` 绘制，协议握手、`visibility`、`shutdown`、窗口状态回写与 12 字段格式均有单测覆盖。
 PR4 删除开关后不再保留 C# 回退；若需回滚，按 PR 粒度回退提交即可。构建脚本在 Analysis 前调用 `verify_tk()`，拒绝没有 Tcl/Tk 数据的解释器，避免再次产出无法打开设置窗口的包。
-

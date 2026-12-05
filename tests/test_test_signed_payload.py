@@ -95,7 +95,8 @@ try {
 @unittest.skipUnless(os.name == "nt" and PWSH, "PowerShell 7 on Windows is required")
 class SignedPayloadTests(unittest.TestCase):
     def setUp(self):
-        temporary = tempfile.TemporaryDirectory(prefix="fnthink signed acceptance [test] ")
+        temporary = tempfile.TemporaryDirectory(
+            prefix="fnthink signed acceptance [test] ", ignore_cleanup_errors=True)
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
         self.destination = self.root / "unsigned"

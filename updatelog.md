@@ -5,7 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project follows [Semantic Versioning](https://semver.org/).
 Earlier entries, from before the FnthinkBattery naming, stay in CHANGELOG.md.
 
-## [Unreleased]
+## [1.1.0] - 2026-12-05
 
 ### Added
 
@@ -713,6 +713,6 @@ Earlier entries, from before the FnthinkBattery naming, stay in CHANGELOG.md.
   Windows refused every write (#256).
   The 2.4 GHz dongle (`1532:0552`) is read as before.
 
-[Unreleased]: ../../compare/v1.0.1...HEAD
+[1.1.0]: ../../compare/v1.0.1...v1.1.0
 [1.0.1]: ../../compare/v1.0.0...v1.0.1
 [1.0.0]: ../../releases/tag/v1.0.0
