@@ -1695,7 +1695,7 @@ class WakeEvent(threading.Event):
 
 
 def show_settings_error(text: str) -> None:
-    """Keep a native error available even when the WinUI companion cannot run."""
+    """Keep a native error available even when the settings window cannot run."""
     try:
         import ctypes
         from ctypes import wintypes
@@ -1813,7 +1813,7 @@ class App:
                 return
             self._hid_error_shown = True
             text = self.tr("startup.hid_unavailable")
-        # Basic Windows UI does not depend on the blocked extension or WinUI.
+        # Basic Windows UI does not depend on the blocked extension or the settings window.
         # Leave the Bluetooth worker and Settings running while the message is open.
         threading.Thread(target=self._show_hid_backend_error, args=(text,), daemon=True).start()
 
