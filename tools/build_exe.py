@@ -34,6 +34,21 @@ def install_build_requirements(python: Path, requirements: Path, wheelhouse: Pat
     subprocess.run(command, check=True, env=build_process_environment())
 
 
+def verify_tk(python: Path) -> None:
+    """Refuse to freeze a runtime whose Tcl/Tk data is missing.
+
+    PyInstaller can import the ``tkinter`` module from a stripped Python build
+    but then produces an executable that cannot create a window. Catch that
+    before spending time on Analysis and COLLECT.
+    """
+    result = subprocess.run(
+        [str(python), "-I", "-c", "import tkinter; tkinter.Tcl()"],
+        capture_output=True, text=True)
+    if result.returncode:
+        raise RuntimeError("build interpreter cannot create a Tk window: "
+                           + (result.stderr.strip() or result.stdout.strip()))
+
+
 def write_build_info(workpath: Path, channel: str) -> Path:
     """Always regenerate identity, including stable builds reusing a preview's work directory."""
     if channel not in ("stable", "pre-release"):
@@ -132,6 +147,7 @@ def main() -> None:
         venv.EnvBuilder(with_pip=True).create(environment)
         python = environment / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
         install_build_requirements(python, ROOT / "requirements" / "requirements-build.txt", args.wheelhouse)
+        verify_tk(python)
         if args.prepare_local_build:
             generate_assets(python)
         freeze_python(python, args.distpath, workpath, args.channel)

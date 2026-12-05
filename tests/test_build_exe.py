@@ -69,6 +69,7 @@ class BuildChannelTests(unittest.TestCase):
                             "--workpath", temp, *options]), \
                         mock.patch.object(build_exe.venv, "EnvBuilder"), \
                         mock.patch.object(build_exe, "install_build_requirements"), \
+                        mock.patch.object(build_exe, "verify_tk"), \
                         mock.patch.object(build_exe, "generate_assets"), \
                         mock.patch.object(build_exe, "freeze_python") as freeze:
                     build_exe.main()
@@ -160,6 +161,12 @@ class LocalBuildPreparationTests(unittest.TestCase):
         self.assertEqual(python_commands, [r"python tools\build_exe.py --prepare-local-build"])
         self.assertNotIn("pip install", batch)
 
+    def test_missing_tk_is_rejected_before_asset_generation(self):
+        failure = subprocess.CompletedProcess(["python"], 1, "", "Can't find a usable init.tcl")
+        with mock.patch.object(build_exe.subprocess, "run", return_value=failure):
+            with self.assertRaisesRegex(RuntimeError, "cannot create a Tk window"):
+                build_exe.verify_tk(Path("python.exe"))
+
     def test_assets_use_the_verified_python(self):
         python = Path("verified/python.exe")
         with mock.patch.object(build_exe.subprocess, "run") as run:
@@ -180,6 +187,7 @@ class LocalBuildPreparationTests(unittest.TestCase):
                     mock.patch.object(build_exe.venv, "EnvBuilder") as builder, \
                     mock.patch.object(build_exe, "install_build_requirements",
                                       side_effect=lambda python, *_: events.append(("verify", python))), \
+                    mock.patch.object(build_exe, "verify_tk"), \
                     mock.patch.object(build_exe, "generate_assets",
                                       side_effect=lambda python, *_: events.append(("prepare", python))), \
                     mock.patch.object(build_exe, "freeze_python",
@@ -213,6 +221,7 @@ class LocalBuildPreparationTests(unittest.TestCase):
                     "build_exe.py", "--prepare-local-build", "--workpath", str(root / "work")]), \
                     mock.patch.object(build_exe.venv, "EnvBuilder"), \
                     mock.patch.object(build_exe, "install_build_requirements"), \
+                        mock.patch.object(build_exe, "verify_tk"), \
                     mock.patch.object(build_exe.subprocess, "run", side_effect=[subprocess.CalledProcessError(
                         1, ["python", "make_icon.py"])]), \
                     mock.patch.object(build_exe, "freeze_python") as freeze:
