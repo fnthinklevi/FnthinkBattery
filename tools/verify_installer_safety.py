@@ -27,10 +27,10 @@ def source_contract(source=None):
     if not re.match(r"Process: THandle\): Boolean;", identity):
         raise AssertionError("identity checks require native-width process handles")
     templates = re.findall(r"ExpandConstant\(\s*'([^']+)'\s*\)", identity)
-    current = [r"{app}\{#AppExe}", r"{app}\_internal\settings-ui\FnthinkBattery.Settings.exe"]
+    current = [r"{app}\{#AppExe}"]
     expected = current
     if templates != expected or identity.count("CompareText(Image,") != len(expected) \
-            or identity.count("= 0)") != len(expected):
+            or identity.count("= 0") != len(expected):
         raise AssertionError("installer identity must use exact executable path comparisons only")
     if "Pos(" in identity or "Lowercase(" in identity:
         raise AssertionError("substring identity comparison is unsafe")
@@ -127,8 +127,7 @@ def run_fixture(workspace, iscc):
     with tempfile.TemporaryDirectory(prefix="installer-safety-", dir=workspace) as temporary:
         base = Path(temporary).resolve()
         app, portable, prefix = base / "install 日本語", base / "portable", base / "install 日本語-backup"
-        executables = [app / "FnthinkBattery.exe", app / "_internal/settings-ui/FnthinkBattery.Settings.exe",
-                       portable / "FnthinkBattery.exe", portable / "_internal/settings-ui/FnthinkBattery.Settings.exe",
+        executables = [app / "FnthinkBattery.exe", portable / "FnthinkBattery.exe",
                        prefix / "FnthinkBattery.exe"]
         sentinels = {"portable.txt": b"", "config.json": b'{"interval":30}',
                      "history.json": b'{"devices":{}}', "fnthink_battery.log": b"preserve log",

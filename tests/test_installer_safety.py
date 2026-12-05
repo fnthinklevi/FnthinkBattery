@@ -18,8 +18,7 @@ class InstallerSafetyTests(unittest.TestCase):
                          [("filesandordirs", r"{app}\_internal"), ("dirifempty", "{app}")])
 
     def test_only_current_executables_are_termination_targets(self):
-        self.assertEqual(self.contract["templates"],
-                         [r"{app}\{#AppExe}", r"{app}\_internal\settings-ui\FnthinkBattery.Settings.exe"])
+        self.assertEqual(self.contract["templates"], [r"{app}\{#AppExe}"])
 
     def test_native_contract_uses_pointer_width_handles_and_bounded_wait(self):
         self.assertEqual(self.contract["access"], 0x00101001)
@@ -45,8 +44,7 @@ class InstallerSafetyTests(unittest.TestCase):
             self.source.replace('function IsInstallProcess(Process: THandle)',
                                 'function IsInstallProcess(Process: Cardinal)'),
             self.source.replace('Deadline := InstallerTicks() + 5000;', 'Deadline := InstallerTicks() + 60000;'),
-            self.source.replace(r'{app}\_internal\settings-ui\FnthinkBattery.Settings.exe',
-                                r'{app}\FnthinkBattery.Settings.exe'),
+            self.source.replace(r'{app}\{#AppExe}', r'{app}\FnthinkBattery.exe'),
         )
         for mutation in mutations:
             with self.subTest(mutation=mutation[-80:]):
