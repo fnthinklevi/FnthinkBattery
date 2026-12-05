@@ -16,7 +16,7 @@ class CiMatrixTests(unittest.TestCase):
         required = text.split("  tests:\n", 1)[1].split("  compatibility:\n", 1)[0]
         self.assertIn("needs: [compatibility, lint]", required)
         self.assertIn("if: always()", required)
-        self.assertIn("./scripts/build_settings.ps1", required)
+        self.assertIn("python tools/build_exe.py", required)
         self.assertIn('python: ["3.13.17", "3.14.10"]', text)
         self.assertIn("python -m ruff check --config .github/ruff.toml fnthink_battery.pyw fnthink providers tools tests", text)
         self.assertIn("--require-hashes -r requirements/requirements-lint.txt", text)

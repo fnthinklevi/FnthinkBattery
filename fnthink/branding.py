@@ -1,7 +1,7 @@
-"""Outfit application wordmark, using the same static faces as native Settings.
+"""Outfit application wordmark, using the bundled static font faces.
 
-Fonts stay in the existing native payload in packaged builds; no duplicate font
-files or system-wide font installation is needed. Their SIL OFL notices ship there.
+Fonts ship from assets/fonts in packaged builds; no duplicate font files or
+system-wide font installation is needed. Their SIL OFL notices ship there.
 """
 from functools import lru_cache
 from pathlib import Path
@@ -10,7 +10,7 @@ import math
 
 from PIL import Image, ImageDraw, ImageFont
 
-# Approved SVG geometry, also used by MainWindow.Branding.cs in Settings.
+# Approved SVG geometry used by the tray wordmark.
 WORDMARK_EM_PER_ICON = 658.6038224327436 / 832
 WORDMARK_GAP_PER_ICON = 155.76923076923077 / 832
 _BOLT_CENTRE_BELOW_RING = ((291.99294929707946 + 753.015625) / 2 - 512) / 658.6038224327436
@@ -26,17 +26,16 @@ def accent_colour(rgb, light):
 
 def _font_path(name):
     root = Path(__file__).resolve().parent.parent
-    for directory in (root / "assets" / "fonts", root / "settings-ui" / "Assets" / "Fonts"):
-        path = directory / name
-        if path.is_file():
-            return path
+    path = root / "assets" / "fonts" / name
+    if path.is_file():
+        return path
     raise FileNotFoundError("Bundled Outfit wordmark font is unavailable: " + name)
 
 
 @lru_cache(maxsize=8)
 def _masks(size):
     ss = 4
-    tracking = -.012 * size * ss  # MainWindow's CharacterSpacing=-12 (1/1000 em).
+    tracking = -.012 * size * ss  # Brand wordmark tracking (-12/1000 em).
     glyphs = []
     cursor = 0.0
     for index, (word, filename) in enumerate((("Fnthink", "Outfit-Medium.ttf"),

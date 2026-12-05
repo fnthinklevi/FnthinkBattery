@@ -67,9 +67,6 @@ namespace Fnthink {
 function global:Get-AuthenticodeSignature {
     param([string]$LiteralPath)
     $signer=$env:FAKE_SIGNER
-    if($env:FAKE_BAD_SECOND -eq 'true' -and [IO.Path]::GetFileName($LiteralPath) -eq 'FnthinkBattery.Settings.exe') {
-        $signer='B'*40
-    }
     $certificate = if($env:FAKE_NULL_CERT -eq 'true') {$null} else {
         [pscustomobject]@{Thumbprint=$signer}
     }
@@ -145,7 +142,7 @@ class SignedPayloadTests(unittest.TestCase):
 
     def invoke(self, *, status="NotTrusted", signer=THUMBPRINT, thumbprint=THUMBPRINT,
                signature_type="Authenticode", null_certificate=False, installer=None,
-               unsigned_installer=None, bad_second=False, native_status=None,
+               unsigned_installer=None, native_status=None,
                signing_mode='Test', production_pin='', internal_manifest='', signature_path='', timestamp=False,
                inno_helper='', unsigned_inno_helper=''):
         if native_status is None:
@@ -153,7 +150,6 @@ class SignedPayloadTests(unittest.TestCase):
         environment = dict(os.environ, PSExecutionPolicyPreference="Bypass",
             TEST_CERT_THUMBPRINT=thumbprint, FAKE_SIGNER=signer, FAKE_STATUS=status,
             FAKE_TYPE=signature_type, FAKE_NULL_CERT=str(null_certificate).lower(),
-            FAKE_BAD_SECOND=str(bad_second).lower(),
             FAKE_TRUST_RESULT=str(native_status),
             SIGNING_MODE=signing_mode, PRODUCTION_PIN=production_pin, INTERNAL_MANIFEST=str(internal_manifest),
             SIGNATURE_PATH=str(signature_path),

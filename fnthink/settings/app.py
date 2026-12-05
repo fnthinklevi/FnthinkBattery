@@ -24,7 +24,7 @@ def _log() -> logging.Logger:
     logger = logging.getLogger("fnthink.settings")
     if not logger.handlers:
         handler = logging.StreamHandler(sys.stderr)
-        handler.setFormatter(logging.Formatter("settings-ui: %(levelname)s %(message)s"))
+        handler.setFormatter(logging.Formatter("settings: %(levelname)s %(message)s"))
         logger.addHandler(handler)
         logger.setLevel(logging.INFO)
     return logger

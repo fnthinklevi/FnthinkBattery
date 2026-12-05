@@ -120,10 +120,12 @@
 
 | PR | 内容 | 状态 |
 |---|---|---|
-| PR1 | `fnthink/settings/` 包骨架：`protocol.py`、`window_state.py`、`theme.py`、`window.py`、`app.py`；`--settings` 入口；`FNTHINKBATTERY_SETTINGS_PY=1` 开关 | 已实现，待评审 |
-| PR2 | 控件库 A5 + 六页 A6–A11 | 未开始 |
-| PR3 | 效果层 A3 + 无障碍 A12 | 未开始 |
-| PR4 | 接线与删除 C#（B2–B6、C1–C6、D1–D4） | 未开始 |
+| PR1 | `fnthink/settings/` 包骨架：`protocol.py`、`window_state.py`、`theme.py`、`window.py`、`app.py`；`--settings` 入口；`FNTHINKBATTERY_SETTINGS_PY=1` 开关 | 已推送，PR #1 待评审 |
+| PR2 | 控件库 A5 + 六页 A6–A11 | 已实现并提交，待推 PR |
+| PR3 | 效果层 A3 + 无障碍 A12 | DWM 效果、fade、高对比度、焦点环与键盘导航已实现；阴影/交叉淡入等待后续打磨 |
+| PR4 | 接线与删除 C#（B2–B6、C1–C6、D1–D4） | 进行中：设置默认走 Python、C# 工程/构建/打包与 CI 引用已删除 |
 | PR5 | 打包瘦身与发布验收（D5–D6） | 未开始 |
 
-PR1 的验收口径：开关打开时设置窗口由 `fnthink.settings` 绘制，关闭时仍走原生 companion；协议握手、`visibility`、`shutdown`、窗口状态回写与 12 字段格式均有单测覆盖。
+PR1 的验收口径：`--settings` 由 `fnthink.settings` 绘制，协议握手、`visibility`、`shutdown`、窗口状态回写与 12 字段格式均有单测覆盖。
+PR4 删除开关后不再保留 C# 回退；若需回滚，按 PR 粒度回退提交即可。
+

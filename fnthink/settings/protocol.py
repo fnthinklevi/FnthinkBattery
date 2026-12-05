@@ -150,7 +150,7 @@ class SettingsClient:
             if kind == "shutdown":
                 raise ProtocolError("settings backend shut down during initialization")
             raise ProtocolError("unexpected settings message: " + kind)
-        self._thread = threading.Thread(target=self._read_loop, name="settings-ui-reader", daemon=True)
+        self._thread = threading.Thread(target=self._read_loop, name="settings-reader", daemon=True)
         self._thread.start()
         return self.state
 

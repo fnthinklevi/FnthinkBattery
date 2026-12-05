@@ -13,7 +13,7 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $repo = Split-Path $PSScriptRoot -Parent
 $testPin = '17F9F411C424674855A077F9A120A7A434990AF1'
-$own = @('FnthinkBattery.exe', '_internal/settings-ui/FnthinkBattery.Settings.exe')
+$own = @('FnthinkBattery.exe')
 $helperName = 'inno-helper-amd64.exe'
 $verifier = Join-Path $repo 'tools/verify_test_signed_payload.ps1'
 

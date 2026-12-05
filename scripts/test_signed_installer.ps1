@@ -29,7 +29,7 @@ function Assert-NoExistingInstall {
         'HKCU:\Software\Classes\AppUserModelId\FnthinkBattery', (Join-Path $env:LOCALAPPDATA 'Programs/FnthinkBattery'), (Join-Path $env:APPDATA 'FnthinkBattery'))) {
         if (Test-Path -LiteralPath $path) { throw 'A FnthinkBattery installation or profile already exists; refusing smoke installation' }
     }
-    if (@(Get-Process -Name FnthinkBattery,FnthinkBattery.Settings -ErrorAction SilentlyContinue).Count) { throw 'FnthinkBattery is already running' }
+    if (@(Get-Process -Name FnthinkBattery -ErrorAction SilentlyContinue).Count) { throw 'FnthinkBattery is already running' }
     $run = Get-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name FnthinkBattery -ErrorAction SilentlyContinue
     if ($null -ne $run) { throw 'A FnthinkBattery autostart entry already exists' }
 }

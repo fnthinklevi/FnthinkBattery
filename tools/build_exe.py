@@ -66,7 +66,8 @@ def freeze_python(python: Path, distpath: Path, workpath: Path,
              (str(ROOT / "docs/licenses"), "licenses"),
              (str(ROOT / "docs/credits.md"), "licenses"),
              (str(ROOT / "assets/app-icon.png"), "assets"),
-             (str(ROOT / "assets/app-icon-header-dark.png"), "assets")]
+             (str(ROOT / "assets/app-icon-header-dark.png"), "assets"),
+             (str(ROOT / "assets/fonts"), "assets/fonts")]
     # Pillow's hook pulls every image plugin, and the AVIF plugin drags in the
     # libavif-backed _avif extension (7.5 MB). The app reads only PNG, ICO and
     # JPEG for tray and settings artwork and never opens AVIF, so the decoder
