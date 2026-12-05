@@ -27,8 +27,32 @@ class ProtocolError(Exception):
     """The backend sent a line this client cannot accept."""
 
 
+def sanitize(value):
+    """Replace unpaired UTF-16 surrogates in every string of a JSON value.
+
+    Windows drivers can hand us a device name containing a lone surrogate (see
+    ``i18n.tooltip``). A str with one of those cannot be encoded as UTF-8, and
+    the settings wire is UTF-8. Sanitizing at both ends of the pipe keeps one
+    broken driver string from taking down the whole settings window; the
+    replacement character is visible, while the device key still identifies
+    the device for every command.
+    """
+    if isinstance(value, str):
+        return "".join("\ufffd" if 0xD800 <= ord(character) <= 0xDFFF else character
+                       for character in value)
+    if isinstance(value, list):
+        return [sanitize(item) for item in value]
+    if isinstance(value, tuple):
+        return tuple(sanitize(item) for item in value)
+    if isinstance(value, dict):
+        return {sanitize(key) if isinstance(key, str) else key: sanitize(item)
+                for key, item in value.items()}
+    return value
+
+
 def encode(message: dict) -> str:
     """One wire line, UTF-8, no spaces around separators."""
+    message = sanitize(message)
     return json.dumps(message, ensure_ascii=False, allow_nan=False, separators=(",", ":")) + "\n"
 
 
@@ -36,7 +60,9 @@ def decode(line: str) -> dict:
     """Validate one line before any field is read."""
     if not isinstance(line, str):
         raise ProtocolError("settings message is not text")
-    if len(line.encode("utf-8")) > MAX_MESSAGE:
+    # surrogatepass only makes the length check total; the parsed strings are
+    # sanitized below before any caller sees them.
+    if len(line.encode("utf-8", "surrogatepass")) > MAX_MESSAGE:
         raise ProtocolError("settings message too large")
     try:
         message = json.loads(line)
@@ -44,7 +70,7 @@ def decode(line: str) -> dict:
         raise ProtocolError("invalid settings JSON: %s" % error) from error
     if not isinstance(message, dict) or not isinstance(message.get("type"), str):
         raise ProtocolError("settings message has no type")
-    return message
+    return sanitize(message)
 
 
 def _open_standard(handle_id: int, mode: str):

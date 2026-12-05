@@ -82,6 +82,9 @@ class SettingsHostTests(unittest.TestCase):
         wire = host.encode_message(dict(type="error", message="日本語 Français"))
         self.assertIn("日本語", wire)
         self.assertEqual(host.decode_message(wire)["message"], "日本語 Français")
+        broken = host.encode_message(dict(type="state", devices=[dict(name="Mouse\udcaf")]))
+        broken.encode("utf-8")
+        self.assertEqual(host.decode_message(broken)["devices"][0]["name"], "Mouse\ufffd")
         for raw in ('[]', 'null', '{}', '{"type":2}', '{"type":"set","value":NaN}'):
             with self.subTest(raw=raw), self.assertRaises(ValueError):
                 host.decode_message(raw)
