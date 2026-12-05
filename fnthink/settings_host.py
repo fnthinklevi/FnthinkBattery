@@ -560,7 +560,8 @@ class SettingsHost:
 
     def _command(self, session, name, args):
         fields = dict(setGlobal={"key", "value"}, setDevice={"deviceKey", "field", "value"},
-            setProvider={"name", "enabled"}, setIconContent={"mode"}, selectDevice={"deviceKey"})
+            setProvider={"name", "enabled"}, setIconContent={"mode"}, selectDevice={"deviceKey"},
+            importIcon={"deviceKey", "path"})
         actions = dict(refresh="refresh", diagnostics="diagnostics", checkUpdate="check_update", startUpdate="start_update",
             openData="open_data", openProject="open_project", openIssue="open_issue",
             quit="quit", showWhatsNew="show_whats_new")
@@ -573,13 +574,18 @@ class SettingsHost:
             if not isinstance(key, str) or key not in GLOBAL_KEYS | {"autostart"}:
                 raise ValueError("unknown global setting")
             self.controller.set_global(key, args["value"])
-        elif name in ("setDevice", "selectDevice"):
+        elif name in ("setDevice", "selectDevice", "importIcon"):
             key = args["deviceKey"]
             if not isinstance(key, str) or key not in [d["key"] for d in self.controller.snapshot()["devices"]]:
                 raise ValueError("device no longer available")
             if name == "selectDevice":
                 with self._lock:
                     session.device_key = key
+            elif name == "importIcon":
+                path = args["path"]
+                if not isinstance(path, str) or not 1 <= len(path) <= 4096 or "\0" in path:
+                    raise ValueError("invalid icon path")
+                self.controller.import_custom_icon(key, path)
             else:
                 if not isinstance(args["field"], str):
                     raise ValueError("invalid device field")

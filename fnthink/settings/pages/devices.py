@@ -2,11 +2,12 @@
 from __future__ import annotations
 
 import tkinter as tk
+from tkinter import filedialog
 
 from .. import theme
 from ..catalog import IconCatalog
 from ..preview import PreviewCard
-from ..widgets import ActionButton, Card, Choice, Toggle
+from ..widgets import ActionButton
 from .base import Page
 
 
@@ -119,6 +120,24 @@ class DevicesPage(Page):
         self.icon_catalog = IconCatalog(self.body, self)
         self.icon_catalog.pack(fill="x")
         self.device_widgets["catalog"] = self.icon_catalog
+
+        custom = self.card(ctx.tr("settings.custom_icon"), hint=ctx.tr("settings.import_hint"))
+        self.import_button = ActionButton(custom.control_slot, ctx.tr("settings.import_icon"),
+                                          self._choose_icon, ctx.palette, ctx.fonts, ctx.scale)
+        self.import_button.pack()
+        self.device_widgets["import_icon"] = self.import_button
+
+    def _choose_icon(self) -> None:
+        device = self.device
+        if device is None:
+            return
+        path = filedialog.askopenfilename(
+            parent=self.frame.winfo_toplevel(),
+            title=self.ctx.tr("settings.import_icon"),
+            filetypes=[(self.ctx.tr("settings.icon_files"), "*.svg *.png *.ico"),
+                       ("SVG", "*.svg"), ("PNG", "*.png"), ("ICO", "*.ico")])
+        if path:
+            self.ctx.command("importIcon", {"deviceKey": device.get("key"), "path": path})
 
     def _low_options(self, device: dict):
         ctx = self.ctx

@@ -1,6 +1,7 @@
 import io
 import tkinter as tk
 import unittest
+from unittest.mock import patch
 
 from PIL import Image
 
@@ -8,7 +9,6 @@ from fnthink import i18n
 from fnthink.settings import theme
 from fnthink.settings.window import SettingsWindow
 from fnthink.settings.window_state import WindowState
-
 
 LABELS = {key: value for key, value in i18n.LANGUAGES["en"].catalog.items() if isinstance(value, str)}
 
@@ -149,6 +149,12 @@ class PageTests(unittest.TestCase):
         self.assertIn(("setDevice", {"deviceKey": "k1", "field": "name", "value": "Desk"}), self.client.commands)
         self.assertIn(("setDevice", {"deviceKey": "k1", "field": "hidden", "value": True}), self.client.commands)
         self.assertIn(("setDevice", {"deviceKey": "k1", "field": "pictogram", "value": "mouse"}), self.client.commands)
+
+    @patch("fnthink.settings.pages.devices.filedialog.askopenfilename", return_value="C:/icons/star.svg")
+    def test_devices_imports_a_local_icon(self, chooser):
+        page = self.page("devices")
+        page._choose_icon()
+        self.assertIn(("importIcon", {"deviceKey": "k1", "path": "C:/icons/star.svg"}), self.client.commands)
 
     def test_device_page_rebuilds_on_selection_change(self):
         page = self.page("devices")

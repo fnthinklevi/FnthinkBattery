@@ -72,6 +72,12 @@ class SettingsHostTests(unittest.TestCase):
         self.manager._handle(self.session, dict(type="command", protocol=1, id=request_id, name=name, args=args))
         return self.drain()
 
+    def test_import_icon_command_uses_the_controller(self):
+        self.hello()
+        messages = self.command("importIcon", {"deviceKey": "a", "path": "C:/icons/star.svg"}, request_id=2)
+        self.controller.import_custom_icon.assert_called_once_with("a", "C:/icons/star.svg")
+        self.assertTrue(any(message.get("ok") for message in messages))
+
     def test_wire_is_unicode_strict_and_bounded(self):
         wire = host.encode_message(dict(type="error", message="日本語 Français"))
         self.assertIn("日本語", wire)

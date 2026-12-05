@@ -8,6 +8,7 @@ venv/
 # PyInstaller (scripts/build_exe.bat)
 build/
 dist/
+dist-python*/
 *.spec
 
 # Native WinUI settings companion
