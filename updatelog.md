@@ -5,6 +5,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project follows [Semantic Versioning](https://semver.org/).
 Earlier entries, from before the FnthinkBattery naming, stay in CHANGELOG.md.
 
+## [1.1.1] - 2026-12-05
+
+### Added
+
+- The installer now asks for its language before the welcome page. The language
+  dialog offers every language the app supports, and the choice also applies to
+  the uninstaller.
+
+### Fixed
+
+- Opening Settings no longer crashes when a Windows device name contains an
+  unpaired UTF-16 surrogate. The settings transport replaces the malformed
+  character with U+FFFD before it crosses the JSON Lines pipe.
+
 ## [1.1.0] - 2026-12-05
 
 ### Added
