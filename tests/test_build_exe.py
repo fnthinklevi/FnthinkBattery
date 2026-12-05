@@ -68,6 +68,11 @@ class BuildChannelTests(unittest.TestCase):
             spec = (work / "spec/FnthinkBattery.spec").read_text(encoding="utf-8")
             self.assertIn(repr((str(work / "build-info.json"), "fnthink")), spec)
             self.assertIn(repr((str(root / "updatelog.md"), ".")), spec)
+            # Pillow's AVIF decoder is dead weight: the app opens PNG, ICO and
+            # JPEG only, and the extension alone is 7.5 MB unpacked.
+            self.assertIn("'PIL.AvifImagePlugin'", spec)
+            self.assertIn("'PIL._avif'", spec)
+            self.assertIn('"avif" not in entry[0].lower()', spec)
             self.assertFalse((root / "fnthink/build-info.json").exists())
 
     def test_invalid_channel_or_source_version_is_rejected(self):

@@ -102,7 +102,7 @@ fnthink/settings/
 
 ### Stage 5 打包与验收（1 周）
 
-- spec：排除 `PIL._avif`，按需精简 Tcl `encodings`/`msg` 目录
+- spec：`PIL._avif` 已提前排除（`tools/build_exe.py`，省 7.5 MB 解压 / 约 1.8 MB 安装包），按需精简 Tcl `encodings`/`msg` 目录
 - 体积目标：解压 ≤68 MB，安装包 ≤35 MB
 - 矩阵：Win10 19041 / Win11 22H2 / Win11 24H2；DPI 100/125/150/200；深/浅；12 语言；断网
 - 性能基线：设置窗口冷启动 ≤1.5 s（延迟导入 PIL/iconify），页面切换 ≤150 ms

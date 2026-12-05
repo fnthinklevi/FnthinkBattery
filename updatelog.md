@@ -14,6 +14,10 @@ Earlier entries, from before the FnthinkBattery naming, stay in CHANGELOG.md.
   families (the `withicons` themes, the `streamline` variants and similar) were
   removed, cutting about 11.9 MB of manifests from the installer. The pinned
   review for the full catalogue stays in `fnthink/iconify_data/audit_sources.json`.
+- The installer no longer carries Pillow's AVIF decoder. The app reads PNG, ICO
+  and JPEG artwork only, and the plugin is 7.5 MB unpacked, about 1.8 MB in the
+  installer. Opening an AVIF file now reports an unknown format instead of
+  decoding it.
 
 ## [1.0.1] - 2026-11-29
 

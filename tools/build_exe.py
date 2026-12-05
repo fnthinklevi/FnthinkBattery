@@ -82,6 +82,11 @@ def freeze_python(python: Path, native_ui: Path, distpath: Path, workpath: Path,
              (str(ROOT / "docs/credits.md"), "licenses"),
              (str(ROOT / "assets/app-icon.png"), "assets"),
              (str(ROOT / "assets/app-icon-header-dark.png"), "assets")]
+    # Pillow's hook pulls every image plugin, and the AVIF plugin drags in the
+    # libavif-backed _avif extension (7.5 MB). The app reads only PNG, ICO and
+    # JPEG for tray and settings artwork and never opens AVIF, so the decoder
+    # is dead weight in the installer.
+    excludes = ["PIL.AvifImagePlugin", "PIL._avif"]
     spec = f"""from PyInstaller.utils.hooks import collect_data_files
 
 a = Analysis([{str(ROOT / 'fnthink_battery.pyw')!r}],
@@ -89,8 +94,10 @@ a = Analysis([{str(ROOT / 'fnthink_battery.pyw')!r}],
     datas={datas!r} + collect_data_files('libusb_package'),
     hiddenimports=['hid', 'pystray._win32', 'serial', 'serial.tools.list_ports',
                    'usb.backend.libusb1', 'tkinter', 'tkinter.font', 'PIL.ImageTk'],
-    hookspath=[], hooksconfig={{}}, runtime_hooks=[], excludes=[],
+    hookspath=[], hooksconfig={{}}, runtime_hooks=[], excludes={excludes!r},
     noarchive=False, optimize=0)
+# Binary collection can still sweep PIL/_avif*.pyd; drop it defensively.
+a.binaries = [entry for entry in a.binaries if "avif" not in entry[0].lower()]
 # This is another self-contained application, not a Python extension.
 a.datas += {payload!r}
 pyz = PYZ(a.pure)
