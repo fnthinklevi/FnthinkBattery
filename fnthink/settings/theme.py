@@ -117,15 +117,16 @@ def palette(light: bool, accent: tuple[int, int, int] | None = None) -> Palette:
     if accent is None:
         accent = windows_accent()
     if light:
-        button = _shade(accent, 0.2)
-        link = button
+        button_rgb = _shade(accent, 0.2)
+        link = button_rgb
     else:
-        button = _shade(accent, -0.15)
+        button_rgb = _shade(accent, -0.15)
         link = _tint(accent, 0.55)
     return Palette(
         **{**chosen.__dict__,
-           "accent": button, "accent_hover": _tint(button, 0.12), "link": link,
-           "on_accent": "#000000" if _luminance(button) > 0.5 else "#ffffff"}
+           "accent": _hex(button_rgb), "accent_hover": _hex(_tint(button_rgb, 0.12)),
+           "link": _hex(link),
+           "on_accent": "#000000" if _luminance(button_rgb) > 0.5 else "#ffffff"}
     )
 
 
