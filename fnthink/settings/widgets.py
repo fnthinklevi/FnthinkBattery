@@ -80,7 +80,10 @@ class ActionButton(tk.Button):
                          fg=palette.text, activebackground=palette.surface_pressed,
                          activeforeground=palette.text, disabledforeground=palette.muted,
                          relief="flat", bd=0, padx=theme.px(14, scale), pady=theme.px(6, scale),
-                         font=fonts["text"], cursor="hand2", takefocus=True)
+                         font=fonts["text"], cursor="hand2", takefocus=True,
+                         highlightthickness=theme.px(1, scale),
+                         highlightbackground=palette.surface_hover,
+                         highlightcolor=palette.accent)
         self.palette = palette
         self.scale = scale
 
@@ -155,7 +158,9 @@ class Choice(tk.Menubutton):
                          activebackground=palette.surface_pressed, activeforeground=palette.text,
                          relief="flat", bd=0, padx=theme.px(12, scale), pady=theme.px(6, scale),
                          font=fonts["text"], anchor="w", cursor="hand2", takefocus=True,
-                         width=width)
+                         width=width, highlightthickness=theme.px(1, scale),
+                         highlightbackground=palette.surface_hover,
+                         highlightcolor=palette.accent)
         self.palette = palette
         self.scale = scale
         self._on_change = on_change

@@ -11,7 +11,7 @@ from __future__ import annotations
 import tkinter as tk
 from tkinter import font as tkfont
 
-from . import dialogs, theme
+from . import dialogs, effects, theme
 from .pages.about import AboutPage
 from .pages.advanced import AdvancedPage
 from .pages.base import PageContext
@@ -66,6 +66,7 @@ class SettingsWindow:
         root.update_idletasks()
         self.hwnd = int(root.winfo_id())
         self.scale = max(1.0, theme.dpi_for_window(self.hwnd) / 96.0)
+        effects.apply_window_effects(self.hwnd, palette)
         self.font_family = self._pick_font()
         self.fonts = self._make_fonts()
         self._build()
@@ -73,8 +74,14 @@ class SettingsWindow:
         self._bind_chrome()
         self.apply_model()
         root.deiconify()
+        self._fade_cancel = effects.fade_in(root)
+        root.bind("<Destroy>", self._root_destroyed, add="+")
         root.lift()
         root.focus_force()
+
+    def _root_destroyed(self, event) -> None:
+        if event.widget is self.root and getattr(self, "_fade_cancel", None) is not None:
+            self._fade_cancel()
 
     # ---------------- construction
 
@@ -113,7 +120,9 @@ class SettingsWindow:
             button = tk.Button(self.titlebar, text=glyph, command=command, name=name,
                                bg=p.base, fg=p.text, activebackground=p.surface_hover,
                                activeforeground=p.text, bd=0, relief="flat",
-                               font=self.fonts["label"], width=3, cursor="hand2")
+                               font=self.fonts["label"], width=3, cursor="hand2",
+                               takefocus=True, highlightthickness=px(1),
+                               highlightbackground=p.base, highlightcolor=p.accent)
             button.pack(side="right", padx=(0, px(4)), pady=px(8))
 
         body = tk.Frame(self.root, bg=p.base)
@@ -132,7 +141,8 @@ class SettingsWindow:
                                bg=p.base, fg=p.text, activebackground=p.surface_hover,
                                activeforeground=p.text, bd=0, relief="flat", anchor="w",
                                padx=px(theme.PAD), pady=px(10), font=self.fonts["text"],
-                               cursor="hand2")
+                               cursor="hand2", takefocus=True, highlightthickness=px(1),
+                               highlightbackground=p.base, highlightcolor=p.accent)
             button.pack(fill="x", padx=px(8), pady=px(2))
             self._rail_buttons[page] = button
 
@@ -163,6 +173,18 @@ class SettingsWindow:
         self.root.bind("<Button-1>", self._resize_start, add="+")
         self.root.bind("<B1-Motion>", self._resize_move, add="+")
         self.root.bind("<ButtonRelease-1>", self._resize_end, add="+")
+        self.root.bind("<Control-Tab>", lambda _event: self._cycle_page(1))
+        self.root.bind("<Control-Shift-Tab>", lambda _event: self._cycle_page(-1))
+        self.root.bind("<Alt-F4>", lambda _event: self.close())
+
+    def _cycle_page(self, step: int) -> str:
+        index = PAGE_ORDER.index(self._current_page) if self._current_page in PAGE_ORDER else 0
+        target = PAGE_ORDER[(index + step) % len(PAGE_ORDER)]
+        self.show_page(target)
+        button = self._rail_buttons.get(target)
+        if button is not None:
+            button.focus_set()
+        return "break"
 
     def _drag_start(self, event) -> None:
         if self.maximized:
