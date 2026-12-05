@@ -1,4 +1,4 @@
-"""WinUI companion transport over inherited private UTF-8 standard handles."""
+"""Settings transport over inherited private UTF-8 standard handles."""
 from __future__ import annotations
 
 import base64
@@ -6,7 +6,6 @@ from dataclasses import dataclass, field
 import io
 import json
 import logging
-import os
 from pathlib import Path
 import queue
 import subprocess
@@ -24,22 +23,6 @@ GLOBAL_KEYS = frozenset(("language", "interval", "low", "bluetooth", "keep_disco
     "badges", "animation", "time_left", "icon_theme", "full_alert", "low_sound", "quiet_fullscreen",
     "playstation_full_mode", "status_file", "update_check", "percent_in_icon",
     "display_mode", "group_icons"))
-
-
-def executable_path():
-    if getattr(sys, "frozen", False):
-        return Path(sys._MEIPASS) / "settings-ui" / "FnthinkBattery.Settings.exe"
-    override = os.environ.get("FNTHINKBATTERY_SETTINGS_EXE")
-    return Path(override) if override else Path(__file__).resolve().parent.parent / ".build" / "settings-ui" / "FnthinkBattery.Settings.exe"
-
-
-def settings_python_enabled() -> bool:
-    """Stage gate: FNTHINKBATTERY_SETTINGS_PY=1 draws the window with tkinter.
-
-    Default stays on the native companion until the Python pages reach parity,
-    then PR4 flips the default and deletes the C# project.
-    """
-    return os.environ.get("FNTHINKBATTERY_SETTINGS_PY", "").strip().lower() in {"1", "true", "yes", "on"}
 
 
 def python_settings_command():
@@ -214,7 +197,7 @@ class SettingsHost:
         data_dir = context.get("data_dir") if isinstance(context, dict) else None
         if data_dir is None:
             data_dir = self.controller.snapshot().get("data_dir")
-        args = python_settings_command() if settings_python_enabled() else [str(executable_path())]
+        args = python_settings_command()
         if data_dir:
             args.extend(("--data-dir", str(Path(data_dir).resolve())))
         return args

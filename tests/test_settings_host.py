@@ -663,12 +663,12 @@ class SettingsHostTests(unittest.TestCase):
     def test_bootstrap_profile_uses_exact_portable_context_without_snapshot(self):
         portable = Path("portable profile 日本語")
         self.controller.context = {"data_dir": portable}
-        self.assertEqual(self.manager._launch_args(), [str(host.executable_path()),
-            "--data-dir", str(portable.resolve())])
+        self.assertEqual(self.manager._launch_args(),
+                         host.python_settings_command() + ["--data-dir", str(portable.resolve())])
         self.controller.snapshot.assert_not_called()
 
     def test_bootstrap_profile_falls_back_for_custom_controller(self):
-        self.assertEqual(self.manager._launch_args()[1:],
+        self.assertEqual(self.manager._launch_args()[-2:],
                          ["--data-dir", str(Path("data").resolve())])
 
     def test_stale_show_worker_cannot_restore_successor(self):
@@ -1043,11 +1043,9 @@ class SettingsHostTests(unittest.TestCase):
             self.manager._dispatch_notifications()
         failed.assert_called_once_with("unexpectedExit")
 
-    def test_paths_are_bundle_or_explicit_source_override(self):
+    def test_frozen_settings_reuse_the_application_executable(self):
         with patch.object(host.sys, "frozen", True, create=True), patch.object(host.sys, "_MEIPASS", "bundle", create=True):
-            self.assertEqual(host.executable_path(), Path("bundle/settings-ui/FnthinkBattery.Settings.exe"))
-        with patch.dict(host.os.environ, {"FNTHINKBATTERY_SETTINGS_EXE": "custom.exe"}):
-            self.assertEqual(host.executable_path(), Path("custom.exe"))
+            self.assertEqual(host.python_settings_command(), [host.sys.executable, "--settings"])
 
 
 if __name__ == "__main__":

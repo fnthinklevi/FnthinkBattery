@@ -1,4 +1,3 @@
-import os
 from pathlib import Path
 import sys
 import unittest
@@ -16,22 +15,6 @@ class ControllerStub:
 
 def make_host():
     return settings_host.SettingsHost(ControllerStub())
-
-
-class GateTests(unittest.TestCase):
-    def test_disabled_by_default(self):
-        with mock.patch.dict(os.environ, {}, clear=True):
-            self.assertFalse(settings_host.settings_python_enabled())
-
-    def test_truthy_values(self):
-        for value in ("1", "true", "TRUE", "yes", "on", " on "):
-            with mock.patch.dict(os.environ, {"FNTHINKBATTERY_SETTINGS_PY": value}):
-                self.assertTrue(settings_host.settings_python_enabled(), value)
-
-    def test_falsy_values(self):
-        for value in ("", "0", "false", "no", "off", "2"):
-            with mock.patch.dict(os.environ, {"FNTHINKBATTERY_SETTINGS_PY": value}):
-                self.assertFalse(settings_host.settings_python_enabled(), value)
 
 
 class CommandTests(unittest.TestCase):
@@ -53,15 +36,9 @@ class CommandTests(unittest.TestCase):
                 mock.patch.object(sys, "_MEIPASS", r"C:\bundle", create=True):
             self.assertEqual(settings_host.python_settings_command(), [sys.executable, "--settings"])
 
-    def test_launch_args_default_to_the_native_companion(self):
-        with mock.patch.dict(os.environ, {}, clear=True), \
-                mock.patch.object(settings_host, "executable_path", return_value=Path(r"C:\x\settings.exe")):
-            args = make_host()._launch_args()
-        self.assertEqual(args, [r"C:\x\settings.exe", "--data-dir", "C:\\data"])
-
-    def test_launch_args_switch_to_python(self):
-        with mock.patch.dict(os.environ, {"FNTHINKBATTERY_SETTINGS_PY": "1"}), \
-                mock.patch.object(settings_host, "python_settings_command", return_value=["py", "app.pyw", "--settings"]):
+    def test_launch_args_always_use_python(self):
+        with mock.patch.object(settings_host, "python_settings_command",
+                               return_value=["py", "app.pyw", "--settings"]):
             args = make_host()._launch_args()
         self.assertEqual(args, ["py", "app.pyw", "--settings", "--data-dir", "C:\\data"])
 
@@ -73,9 +50,9 @@ class CommandTests(unittest.TestCase):
                 return {"data_dir": "D:/data"}
 
         host = settings_host.SettingsHost(Bare())
-        with mock.patch.dict(os.environ, {}, clear=True), \
-                mock.patch.object(settings_host, "executable_path", return_value=Path("settings.exe")):
-            self.assertEqual(host._launch_args(), ["settings.exe", "--data-dir", "D:\\data"])
+        with mock.patch.object(settings_host, "python_settings_command",
+                               return_value=["py", "app.pyw", "--settings"]):
+            self.assertEqual(host._launch_args(), ["py", "app.pyw", "--settings", "--data-dir", "D:\\data"])
 
 
 class EntryDispatchTests(unittest.TestCase):
