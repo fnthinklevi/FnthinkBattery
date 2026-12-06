@@ -283,9 +283,9 @@ class PageTests(unittest.TestCase):
         self.assertTrue(page.info.winfo_manager())
         self.assertIn("nope", page.info.label.cget("text"))
 
-    def test_rapid_navigation_leaves_only_the_last_page_visible(self):
-        # Reproduce a burst of real clicks: every call may interrupt the
-        # previous slide, so each one must settle the old pair before starting.
+    def test_rapid_navigation_leaves_only_the_last_page_on_top(self):
+        # Reproduce a burst of real clicks.  Pages stay laid out under the top
+        # one, so every click must leave exactly the requested page raised.
         for index in range(24):
             self.window.show_page(("devices", "icons", "general", "advanced")[index % 4])
             self.root.update()
@@ -297,9 +297,21 @@ class PageTests(unittest.TestCase):
                          self.window.text("settings.advanced"))
         mapped = [name for name, page in self.window.pages.items()
                   if page.frame.winfo_ismapped()]
-        self.assertEqual(mapped, ["advanced"])
+        self.assertEqual(sorted(mapped), ["advanced", "devices", "general", "icons"])
         self.assertEqual(self.window.pages["advanced"].frame.winfo_x(), 0)
-        self.assertFalse(self.window._page_cover.winfo_ismapped())
+        children = [str(child) for child in self.window.content.tk.call(
+            "winfo", "children", str(self.window.content))]
+        self.assertEqual(children[-1], str(self.window.pages["advanced"].frame))
+
+    def test_returning_to_a_built_page_does_not_reapply_unchanged_state(self):
+        self.page("devices")
+        page = self.window.pages["devices"]
+        with patch.object(page, "apply", wraps=page.apply) as apply:
+            self.window.show_page("icons")
+            self.root.update()
+            self.window.show_page("devices")
+            self.root.update()
+        apply.assert_not_called()
 
     def test_close_hides_the_window_before_saving(self):
         seen = []

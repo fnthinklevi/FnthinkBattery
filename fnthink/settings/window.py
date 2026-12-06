@@ -8,7 +8,6 @@ The window is frameless and owns its own move, resize and maximise behaviour;
 """
 from __future__ import annotations
 
-import time
 import tkinter as tk
 from tkinter import font as tkfont
 
@@ -33,7 +32,6 @@ PAGE_CLASSES = {
     "about": AboutPage,
 }
 RESIZE_BORDER = 6
-RAPID_PAGE_SECONDS = 0.20
 NAV_GLYPHS = {
     "general": "\u2699",
     "devices": "\u25c9",
@@ -206,10 +204,8 @@ class SettingsWindow:
         self.selected_device_key = self.model.get("selectedDeviceKey")
         self._scale_auto_size = False
         self.pages: dict[str, object] = {}
+        self._page_model: dict[str, object] = {}
         self._rail_buttons: dict[str, NavItem] = {}
-        self._transition_job = None
-        self._transition_pair = None
-        self._last_page_at = 0.0
         self._rail_px = theme.px(theme.RAIL_WIDTH, 1.0)
 
         root.withdraw()
@@ -246,8 +242,6 @@ class SettingsWindow:
     def _root_destroyed(self, event) -> None:
         if event.widget is self.root and getattr(self, "_fade_cancel", None) is not None:
             self._fade_cancel()
-        if event.widget is self.root:
-            self._cancel_transition(settle=False)
 
     # ---------------- interface scale
 
@@ -322,12 +316,11 @@ class SettingsWindow:
                 page.on_hide()
             except Exception:
                 pass
-        self._cancel_transition()
         for child in list(self.root.winfo_children()):
             child.destroy()
         self.pages = {}
+        self._page_model = {}
         self._rail_buttons = {}
-        self._transition_job = None
         self.fonts = self._make_fonts()
         self._build()
         # These two widgets are recreated by _build; keep the frameless window
@@ -468,10 +461,6 @@ class SettingsWindow:
 
         self.content = tk.Frame(body, bg=p.base)
         self.content.pack(side="left", fill="both", expand=True)
-        # A solid page-coloured layer below the incoming page.  Without it the
-        # outgoing page peeks through the leading edge of the slide, which reads
-        # as a strip of the old tab that stays behind after a quick click.
-        self._page_cover = tk.Frame(self.content, bg=p.base)
 
         self.show_page(self._current_page, notify=False)
         self.root.focus_set()
@@ -678,116 +667,42 @@ class SettingsWindow:
     # ---------------- pages
 
     def show_page(self, page: str, notify: bool = True) -> None:
+        """Raise the requested page immediately.
+
+        Each visited page keeps its full-size frame and its laid-out widget
+        tree alive underneath the current one.  Switching tabs is then a single
+        raise, not a map/unmap plus a relayout of the whole page.  The frames
+        are opaque, so only the top page is visible.
+        """
         if page not in PAGE_CLASSES:
             page = "general"
-        if page not in self.pages:
+        creating = page not in self.pages
+        if creating:
             self.pages[page] = PAGE_CLASSES[page](PageContext(self, self.content))
-        # Settle an interrupted slide onto its target first. Without this, a
-        # quick second click leaves the old page lifted and the target offset,
-        # which is exactly how a page can remain visible under another tab.
-        self._cancel_transition()
         previous = self.pages.get(self._current_page)
         target = self.pages[page]
         if previous is not None and self._current_page != page:
             previous.on_hide()
-        # Apply the new state before the page becomes visible; a late apply can
-        # otherwise resize or repack a row during the first animation frame.
-        if self.model:
+        # Re-applying every page on every tab click rebuilt list rows and
+        # preview images even when the backend state had not changed.  Apply
+        # once per model snapshot instead: a new page still gets the current
+        # state, while an existing page only refreshes when apply_model() runs.
+        if self.model and (creating or self._page_model.get(page) is not self.model):
             target.apply(self.model)
-        # Keep the outgoing page visible while the incoming page is laid out.
-        # The old implementation packed the target only after the slide, so the
-        # geometry-manager switch could flash an empty content area at the end.
-        for created in self.pages.values():
-            if created is not previous and created is not target:
-                created.frame.pack_forget()
-                created.frame.place_forget()
+            self._page_model[page] = self.model
         target.frame.place(x=0, y=0, relwidth=1, relheight=1)
-        if previous is not None and previous is not target:
+        if creating:
+            # Lay the new page out behind the current one, then raise it.  This
+            # avoids a frame of empty background while it is first mapped.
             target.frame.lower()
-            previous.frame.place(x=0, y=0, relwidth=1, relheight=1)
-            previous.frame.lift()
-        if self.root.winfo_viewable():
-            self.root.update_idletasks()
-        now = time.monotonic()
-        animate = (previous is not None and previous is not target and notify
-                   and theme.animations_enabled() and self.root.winfo_viewable()
-                   and now - self._last_page_at >= RAPID_PAGE_SECONDS)
-        self._last_page_at = now
-        if animate:
-            self._slide_page(previous, target)
-        elif previous is not None and previous is not target:
-            self._finish_transition(previous, target)
-        else:
-            target.frame.place(x=0, y=0, relwidth=1, relheight=1)
+            if self.root.winfo_viewable():
+                self.root.update_idletasks()
+        target.frame.lift()
         self._paint_nav(page)
         self.page_title_label.configure(text=self.text("settings." + page, page.title()))
         self._current_page = page
         if notify:
             self.on_page(page)
-
-    def _cancel_transition(self, *, settle: bool = True) -> None:
-        if self._transition_job is not None:
-            try:
-                self.root.after_cancel(self._transition_job)
-            except tk.TclError:
-                pass
-            self._transition_job = None
-        pair, self._transition_pair = self._transition_pair, None
-        if settle and pair is not None:
-            self._finish_transition(*pair)
-
-    def _slide_page(self, previous, target) -> None:
-        """A short horizontal settle when moving between pages.
-
-        Both pages are opaque frames, so a small offset makes the new page
-        arrive from the right without a costly alpha composite or a flash.
-        """
-        offset = theme.px(18, self.scale)
-        target.frame.place(x=offset, y=0, relwidth=1, relheight=1)
-        previous.frame.place(x=0, y=0, relwidth=1, relheight=1)
-        self._page_cover.place(x=0, y=0, relwidth=1, relheight=1)
-        self._page_cover.lift()
-        target.frame.lift()
-        steps = 9
-        pair = (previous, target)
-        self._transition_pair = pair
-
-        def step(number: int) -> None:
-            if self._transition_pair is not pair:
-                return
-            self._transition_job = None
-            if not target.frame.winfo_exists() or not previous.frame.winfo_exists():
-                self._transition_pair = None
-                return
-            eased = 1 - (1 - number / steps) ** 3
-            try:
-                target.frame.place_configure(x=int(offset * (1 - eased)))
-                previous.frame.place_configure(x=int(-offset * 0.22 * eased))
-            except tk.TclError:
-                self._transition_pair = None
-                return
-            if number < steps:
-                self._transition_job = self.root.after(15, step, number + 1)
-            else:
-                self._finish_transition(previous, target)
-
-        self._transition_job = self.root.after(0, step, 1)
-
-    def _finish_transition(self, previous, target) -> None:
-        self._transition_job = None
-        self._transition_pair = None
-        try:
-            self._page_cover.place_forget()
-        except tk.TclError:
-            pass
-        try:
-            previous.frame.place_forget()
-        except tk.TclError:
-            pass
-        try:
-            target.frame.place(x=0, y=0, relwidth=1, relheight=1)
-        except tk.TclError:
-            pass
 
     def apply_model(self, state: dict | None = None) -> None:
         """Re-render from a backend state message without rebuilding the window."""
@@ -806,8 +721,9 @@ class SettingsWindow:
         if isinstance(selected, str) and selected:
             self.selected_device_key = selected
         self._refresh_texts()
-        for page in self.pages.values():
+        for name, page in self.pages.items():
             page.apply(self.model)
+            self._page_model[name] = self.model
         if self._current_page not in self.pages:
             self.show_page(self._current_page, notify=False)
 
@@ -815,6 +731,7 @@ class SettingsWindow:
         for page in list(self.pages.values()):
             page.frame.destroy()
         self.pages.clear()
+        self._page_model.clear()
         self.show_page(self._current_page, notify=False)
 
     def _refresh_texts(self) -> None:

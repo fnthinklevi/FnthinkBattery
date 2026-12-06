@@ -13,10 +13,9 @@ Earlier entries, from before the FnthinkBattery naming, stay in CHANGELOG.md.
   provider cards are built only when that disclosure is opened. Opening the
   page stays light even with the full provider catalogue installed.
 - Rapidly clicking Settings navigation no longer leaves two pages stacked or
-  shows the previous page under the newly selected tab. An interrupted slide is
-  now settled before the next page opens, a solid page layer hides the old tab
-  during the slide, and bursts of clicks switch without replaying a partial
-  animation.
+  shows the previous page under the newly selected tab. A visited page stays
+  laid out underneath the top one, so a tab click is a single raise with no
+  slide, remap or page-state reapply; the old cover/slide path is gone.
 - The Settings close button hides the window before saving and tearing down the
   Tk widget tree, so a fully built window no longer appears to hang for a second
   or two after the click.
