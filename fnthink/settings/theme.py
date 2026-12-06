@@ -265,6 +265,58 @@ def dpi_for_window(hwnd: int) -> int:
         return 96
 
 
+class _RECT(ctypes.Structure):
+    _fields_ = [("left", ctypes.c_long), ("top", ctypes.c_long),
+                ("right", ctypes.c_long), ("bottom", ctypes.c_long)]
+
+
+class _POINT(ctypes.Structure):
+    _fields_ = [("x", ctypes.c_long), ("y", ctypes.c_long)]
+
+
+class _MONITORINFO(ctypes.Structure):
+    _fields_ = [("cbSize", ctypes.c_ulong), ("rcMonitor", _RECT),
+                ("rcWork", _RECT), ("dwFlags", ctypes.c_ulong)]
+
+
+def monitor_metrics(hwnd: int = 0) -> tuple[int, int, int, int, int, int]:
+    """Native monitor pixels and work area for the nearest monitor.
+
+    ``GetMonitorInfo`` reports physical pixels because the settings process is
+    per-monitor DPI aware.  Using the native rectangle here is the difference
+    between "the desktop is 2560 x 1600 at 150 %" and multiplying an already
+    scaled 1707 x 1067 logical rectangle by 1.5 a second time.
+    """
+    if sys.platform != "win32":
+        return (0, 0, 0, 0, 0, 0)
+    user32 = ctypes.windll.user32
+    try:
+        user32.MonitorFromWindow.restype = ctypes.c_void_p
+        user32.MonitorFromPoint.restype = ctypes.c_void_p
+        user32.GetMonitorInfoW.argtypes = [ctypes.c_void_p, ctypes.POINTER(_MONITORINFO)]
+        user32.GetMonitorInfoW.restype = ctypes.c_bool
+        if hwnd:
+            monitor = user32.MonitorFromWindow(ctypes.c_void_p(hwnd), 2)
+        else:
+            monitor = user32.MonitorFromPoint(_POINT(0, 0), 1)
+        if monitor:
+            info = _MONITORINFO()
+            info.cbSize = ctypes.sizeof(info)
+            if user32.GetMonitorInfoW(monitor, ctypes.byref(info)):
+                native_w = int(info.rcMonitor.right - info.rcMonitor.left)
+                native_h = int(info.rcMonitor.bottom - info.rcMonitor.top)
+                return (native_w, native_h,
+                        int(info.rcWork.left), int(info.rcWork.top),
+                        int(info.rcWork.right), int(info.rcWork.bottom))
+    except (AttributeError, OSError, TypeError):
+        pass
+    try:
+        width, height = int(user32.GetSystemMetrics(0)), int(user32.GetSystemMetrics(1))
+        return (width, height, 0, 0, width, height)
+    except (AttributeError, OSError):
+        return (0, 0, 0, 0, 0, 0)
+
+
 def px(value: float, scale: float = 1.0) -> int:
     """A metric at 100 % -> device pixels, never smaller than one."""
     return max(1, round(value * scale))

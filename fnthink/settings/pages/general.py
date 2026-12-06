@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import tkinter as tk
 
-from .. import theme
+from .. import theme, ui_scale
 from ..widgets import ActionButton, Toggle
 from .base import Page
 
@@ -25,6 +25,19 @@ class GeneralPage(Page):
                                      lambda value: ctx.command("setGlobal", {"key": "autostart", "value": value}),
                                      parent=card.control_slot)
         self.autostart.pack()
+
+        summary = ctx.window.desktop_scale_summary()
+        card = self.card(
+            ctx.tr("settings.ui_scale"),
+            hint=ctx.tr("settings.ui_scale_hint", width=summary["width"],
+                        height=summary["height"], percent=summary["percent"]),
+            icon="\u25a3", tint="#6366f1")
+        size_options = [(ui_scale.SYSTEM,
+                         ctx.tr("settings.ui_scale_system", value=summary["systemPercent"]))]
+        size_options.extend((value, value + "%") for value in ("90", "110", "125", "150"))
+        self.ui_scale = self.choice(size_options, ctx.window.ui_scale_mode,
+                                    ctx.window.request_ui_scale, parent=card.control_slot)
+        self.ui_scale.pack()
 
         self.section("settings.polling")
         card = self.card(ctx.tr("preferences.interval"), hint=ctx.tr("settings.polling_hint"),
@@ -59,6 +72,7 @@ class GeneralPage(Page):
         ctx = self.ctx
         self.language.set_options(ctx.options("languages"), state.get("language", "en"))
         self.autostart.set(bool(state.get("autostart")))
+        self.ui_scale.set_value(ctx.window.ui_scale_mode)
         self.interval.set_options(ctx.options("intervals"), ctx.setting("interval", 60))
         self.update_check.set(bool(ctx.setting("update_check", True)))
 

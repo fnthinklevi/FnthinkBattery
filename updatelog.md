@@ -14,8 +14,12 @@ Earlier entries, from before the FnthinkBattery naming, stay in CHANGELOG.md.
   page title with a single close button, and grouped neutral cards with coloured
   glyphs, hairline row separators, blue switches and right-aligned values. The
   old green settings accent is gone; controls use the same blue accent and
-  rounded corners. The rail and control density follow the window width, so the
-  same proportions hold when Settings opens large on a HiDPI display.
+  rounded corners.
+- Settings has an Interface size choice in General: follow the system scale, or
+  pick 90 %, 110 %, 125 % or 150 %. The default follows the desktop's native
+  resolution and Windows DPI scale once instead of deriving density from the
+  already scaled window width, and the window only grows when a larger step
+  would otherwise clip the rail or a row.
 - The About page is now an app card with a Windows badge, full-width support
   cards with clear actions, and a matching licenses row.
 - Navigation filters live as you type in the search field; page changes,

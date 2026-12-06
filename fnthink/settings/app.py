@@ -12,7 +12,7 @@ from pathlib import Path
 import sys
 import tkinter as tk
 
-from . import theme
+from . import theme, ui_scale
 from .protocol import ProtocolError, SettingsClient
 from .window import SettingsWindow
 from .window_state import FILE_NAME, load, save
@@ -43,7 +43,9 @@ class SettingsApp:
         self.client = client
         self.log = _log()
         self.state_file = data_dir / FILE_NAME
+        self.ui_file = data_dir / ui_scale.FILE_NAME
         self.saved = load(self.state_file)
+        self.ui_scale_mode = ui_scale.load(self.ui_file)
         self.start_page = start_page if start_page in (
             "general", "devices", "icons", "notifications", "advanced", "about") else ""
 
@@ -59,6 +61,8 @@ class SettingsApp:
             client=client,
             on_close=self._on_close,
             on_page=self._on_page,
+            ui_scale_mode=self.ui_scale_mode,
+            on_ui_scale=self._on_ui_scale,
         )
         self.root = self.window.root
         self.closed = False
@@ -126,6 +130,13 @@ class SettingsApp:
     def _on_page(self, page: str) -> None:
         # The page is part of the window state only; no backend command needed.
         self.window.state = self.window.snapshot()
+
+    def _on_ui_scale(self, mode: str) -> None:
+        self.ui_scale_mode = ui_scale.normalize(mode)
+        try:
+            ui_scale.save(self.ui_file, self.ui_scale_mode)
+        except (OSError, ValueError):
+            self.log.exception("cannot save the interface scale")
 
     def _on_close(self, snapshot) -> None:
         try:

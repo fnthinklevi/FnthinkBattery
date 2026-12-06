@@ -11,7 +11,7 @@ from __future__ import annotations
 import tkinter as tk
 from tkinter import font as tkfont
 
-from . import dialogs, effects, theme
+from . import dialogs, effects, theme, ui_scale
 from .widgets import SearchField, _blend, _draw_glyph, _glyph_photo, _rounded
 from .pages.about import AboutPage
 from .pages.advanced import AdvancedPage
@@ -178,7 +178,8 @@ class NavItem(tk.Canvas):
 
 class SettingsWindow:
     def __init__(self, root: tk.Tk, state: WindowState, palette: theme.Palette,
-                 labels: dict, client, on_close, on_page):
+                 labels: dict, client, on_close, on_page,
+                 ui_scale_mode: str = ui_scale.SYSTEM, on_ui_scale=None):
         self.root = root
         self.state = state
         self.palette = palette
@@ -187,9 +188,12 @@ class SettingsWindow:
         self.model = client.state or {}
         self.on_close = on_close
         self.on_page = on_page
+        self.on_ui_scale = on_ui_scale
+        self.ui_scale_mode = ui_scale.normalize(ui_scale_mode)
         self.hwnd = 0
         self.dpi = 1.0
         self.scale = 1.0
+        self.native_size = (0, 0)
         self.maximized = False
         self._restore_geometry = ""
         self._restore_rect = None
@@ -198,6 +202,7 @@ class SettingsWindow:
         self._current_page = state.page if state.page in PAGE_ORDER else "general"
         self._language = self.model.get("language")
         self.selected_device_key = self.model.get("selectedDeviceKey")
+        self._scale_auto_size = False
         self.pages: dict[str, object] = {}
         self._rail_buttons: dict[str, NavItem] = {}
         self._transition_job = None
@@ -212,13 +217,14 @@ class SettingsWindow:
         root.update_idletasks()
         self.hwnd = int(root.winfo_id())
         self.dpi = max(1.0, theme.dpi_for_window(self.hwnd) / 96.0)
-        # A settings window keeps a comfortable density on small screens, but
-        # the same UI looks tiny when the window is opened large on a HiDPI
-        # display.  Scale the controls with the physical window width so the
-        # rail, labels and cards keep the proportions of the reference layout.
-        physical_width = theme.px(self.state.width, self.dpi)
-        density = max(1.0, min(1.45, physical_width / 1140.0))
-        self.scale = self.dpi * density
+        native = theme.monitor_metrics(self.hwnd)
+        self.native_size = (native[0], native[1]) if native[0] and native[1] else (
+            root.winfo_screenwidth(), root.winfo_screenheight())
+        # Use the Windows scale exactly once.  The old density came from the
+        # physical window width, so an already scaled window grew its text and
+        # icons a second time.  The UI now stays stable when the window is
+        # resized and the user can pick a larger or smaller step explicitly.
+        self.scale = ui_scale.scale(self.ui_scale_mode, self.dpi, *self.native_size)
         effects.apply_window_effects(self.hwnd, palette)
         self.font_family = self._pick_font()
         self.fonts = self._make_fonts()
@@ -238,6 +244,97 @@ class SettingsWindow:
             self._fade_cancel()
         if event.widget is self.root:
             self._cancel_transition()
+
+    # ---------------- interface scale
+
+    def request_ui_scale(self, mode: str) -> None:
+        """Defer a rebuild until the drop-down callback has returned."""
+        value = ui_scale.normalize(mode)
+        self.root.after_idle(lambda: self.set_ui_scale(value))
+
+    def set_ui_scale(self, mode: str) -> None:
+        """Apply a user scale and rebuild the shell with the same page."""
+        if not self.root.winfo_exists():
+            return
+        value = ui_scale.normalize(mode)
+        next_scale = ui_scale.scale(value, self.dpi, *self.native_size)
+        self.ui_scale_mode = value
+        if abs(next_scale - self.scale) >= 0.001:
+            width, height = self.root.winfo_width(), self.root.winfo_height()
+            self.scale = next_scale
+            self._rebuild_shell()
+            # Grow only when the new scale makes the existing frame too small
+            # for the fixed rail and row controls.  A comfortable window stays
+            # where it is instead of jumping to a larger size on every step.
+            self._resize_for_scale(next_scale, width, height)
+        if self.on_ui_scale is not None:
+            self.on_ui_scale(value)
+
+    def _resize_for_scale(self, new_scale: float, old_width: int, old_height: int) -> None:
+        if self.maximized or old_width <= 1 or old_height <= 1:
+            return
+        metrics = theme.monitor_metrics(self.hwnd)
+        if metrics[2] < metrics[4] and metrics[3] < metrics[5]:
+            work_left, work_top, work_right, work_bottom = metrics[2:6]
+        else:
+            work_left, work_top = 0, 0
+            work_right, work_bottom = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
+        margin = theme.px(8, self.dpi)
+        max_width = max(1, work_right - work_left - margin * 2)
+        max_height = max(1, work_bottom - work_top - margin * 2)
+        min_width = theme.px(760, new_scale)
+        min_height = theme.px(533, new_scale)
+        auto_sized = self._scale_auto_size
+        if auto_sized:
+            width, height = min_width, min_height
+        else:
+            width, height = max(old_width, min_width), max(old_height, min_height)
+        width = max(1, min(max_width, width))
+        height = max(1, min(max_height, height))
+        if width == old_width and height == old_height:
+            return
+        grew = width > old_width or height > old_height
+        self._scale_auto_size = auto_sized or grew
+        left = self.root.winfo_x() - (width - old_width) // 2
+        top = self.root.winfo_y() - (height - old_height) // 2
+        left = max(work_left, min(left, work_right - width))
+        top = max(work_top, min(top, work_bottom - height))
+        self.root.geometry("%dx%d+%d+%d" % (width, height, left, top))
+
+    def desktop_scale_summary(self) -> dict:
+        """The native desktop facts shown in the interface-size hint."""
+        return {
+            "width": self.native_size[0] or self.root.winfo_screenwidth(),
+            "height": self.native_size[1] or self.root.winfo_screenheight(),
+            "percent": round(self.dpi * 100),
+            "systemPercent": ui_scale.percent(ui_scale.SYSTEM, self.dpi, *self.native_size),
+        }
+
+    def _rebuild_shell(self) -> None:
+        if not self.root.winfo_exists():
+            return
+        for page in list(self.pages.values()):
+            try:
+                page.on_hide()
+            except Exception:
+                pass
+        self._cancel_transition()
+        for child in list(self.root.winfo_children()):
+            child.destroy()
+        self.pages = {}
+        self._rail_buttons = {}
+        self._transition_job = None
+        self.fonts = self._make_fonts()
+        self._build()
+        # These two widgets are recreated by _build; keep the frameless window
+        # draggable after an interface-size change.
+        self.head.bind("<Button-1>", self._drag_start)
+        self.head.bind("<B1-Motion>", self._drag_move)
+        self.page_title_label.bind("<Button-1>", self._drag_start)
+        self.page_title_label.bind("<B1-Motion>", self._drag_move)
+        self.head.bind("<Double-Button-1>", lambda _event: self.toggle_maximize())
+        self.apply_model()
+        self.root.after_idle(self._fit_rail)
 
     # ---------------- construction
 
@@ -375,6 +472,12 @@ class SettingsWindow:
         """Keep the rail near a quarter of the window instead of fixed pixels."""
         if not self.root.winfo_exists():
             return
+        try:
+            if (not self.side_head.winfo_exists() or not self.rail.winfo_exists()
+                    or not self.divider.winfo_exists()):
+                return
+        except tk.TclError:
+            return
         width = self.root.winfo_width()
         if width <= 1:
             return
@@ -383,9 +486,12 @@ class SettingsWindow:
         if rail == self._rail_px:
             return
         self._rail_px = rail
-        self.side_head.configure(width=rail)
-        self.rail.configure(width=rail)
-        self.divider.place_configure(x=rail)
+        try:
+            self.side_head.configure(width=rail)
+            self.rail.configure(width=rail)
+            self.divider.place_configure(x=rail)
+        except tk.TclError:
+            return
 
     def _draw_mark(self, canvas: tk.Canvas, p: theme.Palette, px) -> None:
         """A round avatar tile with a white battery mark."""
@@ -418,11 +524,29 @@ class SettingsWindow:
     def _place_initial(self) -> None:
         width = theme.px(self.state.width, self.dpi)
         height = theme.px(self.state.height, self.dpi)
+        metrics = theme.monitor_metrics(self.hwnd)
+        if metrics[2] < metrics[4] and metrics[3] < metrics[5]:
+            work_left, work_top, work_right, work_bottom = metrics[2:6]
+        else:
+            work_left, work_top = 0, 0
+            work_right, work_bottom = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
+        # The native work area is already in physical pixels.  Clamp the first
+        # placement to it so a default saved at 100 % cannot open off-screen on
+        # a smaller or more heavily scaled display.
+        margin = theme.px(8, self.dpi)
+        available_w = max(1, work_right - work_left - margin * 2)
+        available_h = max(1, work_bottom - work_top - margin * 2)
+        width = min(width, available_w)
+        height = min(height, available_h)
+        width = max(width, min(theme.px(760, self.scale), available_w))
+        height = max(height, min(theme.px(533, self.scale), available_h))
         if self.state.x is not None and self.state.y is not None:
             left, top = self.state.x, self.state.y
+            left = max(work_left, min(left, work_right - width))
+            top = max(work_top, min(top, work_bottom - height))
         else:
-            left = max(0, (self.root.winfo_screenwidth() - width) // 2)
-            top = max(0, (self.root.winfo_screenheight() - height) // 3)
+            left = work_left + max(0, (work_right - work_left - width) // 2)
+            top = work_top + max(0, (work_bottom - work_top - height) // 3)
         self.root.geometry("%dx%d+%d+%d" % (width, height, left, top))
         if self.state.maximized:
             self.toggle_maximize()
@@ -503,8 +627,8 @@ class SettingsWindow:
             return
         zone, x0, y0, left, top, width, height = self._resize
         dx, dy = event.x_root - x0, event.y_root - y0
-        minimum_w = theme.px(720, self.dpi)
-        minimum_h = theme.px(520, self.dpi)
+        minimum_w = theme.px(760, self.scale)
+        minimum_h = theme.px(533, self.scale)
         if "w" in zone:
             width, left = max(minimum_w, width - dx), left + dx
             if width == minimum_w:
@@ -520,6 +644,8 @@ class SettingsWindow:
         self.root.geometry("%dx%d+%d+%d" % (width, height, left, top))
 
     def _resize_end(self, _event) -> None:
+        if self._resize is not None:
+            self._scale_auto_size = False
         self._resize = None
         self._drag = None
 
