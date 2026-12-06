@@ -553,19 +553,34 @@ class SettingsWindow:
         if previous is not None and self._current_page != page:
             previous.on_hide()
         self._cancel_transition()
+        # Apply the new state before the page becomes visible; a late apply can
+        # otherwise resize or repack a row during the first animation frame.
+        if self.model:
+            target.apply(self.model)
+        # Keep the outgoing page visible while the incoming page is laid out.
+        # The old implementation packed the target only after the slide, so the
+        # geometry-manager switch could flash an empty content area at the end.
         for created in self.pages.values():
-            created.frame.pack_forget()
-            created.frame.place_forget()
+            if created is not previous and created is not target:
+                created.frame.pack_forget()
+                created.frame.place_forget()
+        target.frame.place(x=0, y=0, relwidth=1, relheight=1)
+        if previous is not None and previous is not target:
+            target.frame.lower()
+            previous.frame.place(x=0, y=0, relwidth=1, relheight=1)
+            previous.frame.lift()
+        if self.root.winfo_viewable():
+            self.root.update_idletasks()
         if (previous is not None and previous is not target and notify
                 and theme.animations_enabled() and self.root.winfo_viewable()):
             self._slide_page(previous, target)
         else:
-            target.frame.pack(fill="both", expand=True)
+            if previous is not None and previous is not target:
+                previous.frame.place_forget()
+            target.frame.place(x=0, y=0, relwidth=1, relheight=1)
         self._paint_nav(page)
         self.page_title_label.configure(text=self.text("settings." + page, page.title()))
         self._current_page = page
-        if self.model:
-            target.apply(self.model)
         if notify:
             self.on_page(page)
 
@@ -613,9 +628,7 @@ class SettingsWindow:
         except tk.TclError:
             pass
         try:
-            target.frame.place_forget()
-            if not target.frame.winfo_manager():
-                target.frame.pack(fill="both", expand=True)
+            target.frame.place(x=0, y=0, relwidth=1, relheight=1)
         except tk.TclError:
             pass
 

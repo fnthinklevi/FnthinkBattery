@@ -33,6 +33,9 @@ Earlier entries, from before the FnthinkBattery naming, stay in CHANGELOG.md.
 - Settings rounded cards, icon tiles, switches, buttons, avatars and symbol
   glyphs are drawn with supersampled bitmaps, so high-DPI edges and corners no
   longer show stair-step aliasing.
+- Settings page changes no longer flash the content area: the outgoing page
+  stays visible while the incoming page is laid out, and pages are no longer
+  switched from `place` to `pack` at the end of the slide.
 - The packaged app bundles the runtime DLLs used by ctypes and Tcl/Tk, so
   Settings opens from the installed build instead of failing at startup.
 
