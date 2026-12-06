@@ -34,14 +34,14 @@ class AboutPage(Page):
             card.pack(fill="x", pady=(0, theme.px(8, ctx.scale)))
             ActionButton(card.control_slot, ctx.tr("settings.open"),
                          lambda name=action: ctx.command(name), ctx.palette, ctx.fonts,
-                         ctx.scale, variant="ghost").pack()
+                         ctx.scale, variant="secondary").pack()
 
         card = Card(self.body, ctx.palette, ctx.fonts, ctx.scale,
                     title="\u24d8  " + ctx.tr("settings.iconify_licenses"))
         card.pack(fill="x", pady=(0, theme.px(8, ctx.scale)))
         ActionButton(card.control_slot, ctx.tr("settings.open"),
                      lambda: ctx.client.catalog("licenses"), ctx.palette, ctx.fonts,
-                     ctx.scale, variant="ghost").pack()
+                     ctx.scale, variant="secondary").pack()
 
         footer = tk.Label(self.body, text=ctx.tr("settings.fonts"), bg=ctx.palette.base,
                           fg=ctx.palette.muted, font=ctx.fonts["small"], anchor="w",

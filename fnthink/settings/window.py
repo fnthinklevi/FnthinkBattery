@@ -68,7 +68,7 @@ class SettingsWindow:
         root.withdraw()
         root.overrideredirect(True)
         root.configure(bg=palette.base)
-        root.title("Settings")
+        root.title(self.text("settings.title", "Settings"))
         root.protocol("WM_DELETE_WINDOW", self.close)
 
         root.update_idletasks()

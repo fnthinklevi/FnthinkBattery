@@ -16,6 +16,11 @@ Earlier entries, from before the FnthinkBattery naming, stay in CHANGELOG.md.
 - The About page is now an app card with a Windows badge, full-width support
   cards with clear actions, and a matching licenses row.
 
+### Fixed
+
+- The packaged app bundles the runtime DLLs used by ctypes and Tcl/Tk, so
+  Settings opens from the installed build instead of failing at startup.
+
 ## [1.1.1] - 2026-12-05
 
 ### Added
