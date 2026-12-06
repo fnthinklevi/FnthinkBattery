@@ -53,7 +53,7 @@ class IconCatalog(tk.Frame):
     def _build(self) -> None:
         ctx, palette = self.ctx, self.ctx.palette
         self.expander = Expander(self, ctx.tr("settings.iconify_title"), palette, ctx.fonts, ctx.scale,
-                                 on_toggle=self._on_toggle)
+                                 on_toggle=self._on_toggle, icon="\u25a6", tint="#f59e0b")
         self.expander.pack(fill="x", pady=(0, theme.px(6, ctx.scale)))
         body = self.expander.body
 
@@ -64,9 +64,10 @@ class IconCatalog(tk.Frame):
 
         search_row = tk.Frame(body, bg=palette.base)
         search_row.pack(fill="x")
-        self.entry = tk.Entry(search_row, bg=palette.surface, fg=palette.text, insertbackground=palette.text,
-                              relief="flat", bd=0, font=ctx.fonts["text"])
-        self.entry.pack(side="left", fill="x", expand=True, ipady=theme.px(6, ctx.scale))
+        self.entry = tk.Entry(search_row, bg=palette.surface_hover, fg=palette.text,
+                              insertbackground=palette.text, relief="flat", bd=0,
+                              font=ctx.fonts["text"], highlightthickness=0)
+        self.entry.pack(side="left", fill="x", expand=True, ipady=theme.px(8, ctx.scale))
         self.entry.bind("<Return>", lambda _event: self.search())
         self.entry.bind("<KeyRelease>", self._typed)
         ActionButton(search_row, ctx.tr("settings.iconify_search_button"), self.search,
@@ -78,13 +79,15 @@ class IconCatalog(tk.Frame):
                                fg=palette.muted, font=ctx.fonts["small"], anchor="w")
         self.status.pack(side="left")
 
-        self.canvas = tk.Canvas(body, bg=palette.surface, highlightthickness=0,
+        self.canvas = tk.Canvas(body, bg=palette.card, highlightthickness=0,
                                 height=theme.px(300, ctx.scale))
-        self.scroll = tk.Scrollbar(body, command=self.canvas.yview, width=theme.px(12, ctx.scale))
+        self.scroll = tk.Scrollbar(body, command=self.canvas.yview, width=theme.px(8, ctx.scale),
+                                   bg=palette.base, troughcolor=palette.base,
+                                   activebackground=palette.surface_hover,
+                                   highlightthickness=0, bd=0, relief="flat")
         self.canvas.configure(yscrollcommand=self.scroll.set)
-        self.scroll.pack(side="right", fill="y")
         self.canvas.pack(fill="x", expand=False)
-        self.tiles = tk.Frame(self.canvas, bg=palette.surface)
+        self.tiles = tk.Frame(self.canvas, bg=palette.card)
         self._tiles_window = self.canvas.create_window((0, 0), window=self.tiles, anchor="nw")
         self.tiles.bind("<Configure>", lambda _event: self.canvas.configure(
             scrollregion=self.canvas.bbox("all")))
@@ -107,7 +110,7 @@ class IconCatalog(tk.Frame):
                             wraplength=theme.px(640, ctx.scale))
         priority.pack(fill="x", pady=(theme.px(4, ctx.scale), theme.px(8, ctx.scale)))
 
-        self.preview = tk.Frame(body, bg="#202020" if not palette.light else "#F3F3F3")
+        self.preview = tk.Frame(body, bg=palette.card)
         self.preview.pack(fill="x", pady=(0, theme.px(8, ctx.scale)))
         self.preview80 = tk.Label(self.preview, bg=self.preview.cget("bg"))
         self.preview80.pack(side="left", padx=theme.px(16, ctx.scale), pady=theme.px(16, ctx.scale))
@@ -356,10 +359,11 @@ class IconCatalog(tk.Frame):
         text = _clip(item.get("name") or icon_id, 18)
         collection = _clip(item.get("collection"), 16)
         label = text + ("\n" + collection if collection else "")
-        options = dict(bg=palette.surface, fg=palette.text, activebackground=palette.surface_hover,
+        options = dict(bg=palette.card, fg=palette.text, activebackground=palette.surface_hover,
                        activeforeground=palette.text, relief="flat", bd=0, padx=theme.px(4, self.ctx.scale),
                        pady=theme.px(4, self.ctx.scale), font=self.ctx.fonts["small"],
                        justify="center", cursor="hand2", width=16,
+                       highlightthickness=0,
                        command=lambda name=icon_id: self.select(name))
         if photo is not None:
             options.update(image=photo, compound="top")
@@ -386,7 +390,8 @@ class IconCatalog(tk.Frame):
         self.metadata.configure(text=icon_id)
         self.status.configure(text=self.ctx.tr("settings.iconify_loading"))
         for name, tile in self._buttons.items():
-            tile.configure(relief="solid" if name == icon_id else "flat", bd=1,
+            tile.configure(relief="flat", bd=0,
+                           highlightthickness=1 if name == icon_id else 0,
                            highlightbackground=self.ctx.palette.accent)
         self._send("details", icon_id=icon_id)
 
@@ -449,9 +454,9 @@ class IconCatalog(tk.Frame):
     def _pager_button(self, text: str, target: int, enabled: bool, selected: bool = False) -> None:
         palette = self.ctx.palette
         button = tk.Button(self.pager, text=text, command=lambda: self.search(target), relief="flat", bd=0,
-                           bg=palette.selected if selected else palette.surface, fg=palette.text,
+                           bg=palette.selected if selected else palette.card, fg=palette.text,
                            activebackground=palette.surface_hover, activeforeground=palette.text,
-                           font=self.ctx.fonts["small"], cursor="hand2",
+                           font=self.ctx.fonts["small"], cursor="hand2", highlightthickness=0,
                            width=max(2, len(text) + 1), state="normal" if enabled else "disabled")
         button.pack(side="left", padx=theme.px(2, self.ctx.scale))
 

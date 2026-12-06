@@ -12,7 +12,7 @@ import tkinter as tk
 from tkinter import font as tkfont
 
 from . import dialogs, effects, theme
-from .widgets import _blend, _rounded
+from .widgets import SearchField, _blend, _rounded
 from .pages.about import AboutPage
 from .pages.advanced import AdvancedPage
 from .pages.base import PageContext
@@ -40,26 +40,36 @@ NAV_GLYPHS = {
     "advanced": "\u2692",
     "about": "\u24d8",
 }
+NAV_TINTS = {
+    "general": "#3b82f6",
+    "devices": "#8b5cf6",
+    "icons": "#f59e0b",
+    "notifications": "#22c55e",
+    "advanced": "#06b6d4",
+    "about": "#ec4899",
+}
 
 
 class NavItem(tk.Canvas):
-    """A navigation row with a rounded selection pill and a quiet hover ease."""
+    """A navigation row with a coloured app tile and a quiet selection pill."""
 
-    HEIGHT = 40
+    HEIGHT = 38
 
     def __init__(self, master, glyph: str, text: str, palette: theme.Palette, fonts,
-                 scale: float = 1.0, command=None):
+                 scale: float = 1.0, command=None, tint: str = "#3b82f6"):
         self.palette = palette
         self.scale = scale
         self._normal_font = fonts["nav"]
         self._selected_font = fonts["nav_selected"]
         self._glyph = glyph
         self._text = text
+        self._tint = tint
         self._command = command
         self._selected = False
         self._hover = False
         self._bg = palette.surface
         self._job = None
+        self._label = text
         super().__init__(master, height=theme.px(self.HEIGHT, scale), bg=palette.surface,
                          highlightthickness=0, bd=0, takefocus=True, cursor="hand2")
         self.bind("<Configure>", lambda _event: self._paint(), add="+")
@@ -74,14 +84,13 @@ class NavItem(tk.Canvas):
 
     def set_text(self, text: str) -> None:
         self._text = text
+        self._label = text
         self._paint()
 
     def configure(self, **kwargs):
         text = kwargs.pop("text", None)
         if text is not None:
             self.set_text(str(text))
-        # The rail owns the surface colour; callers may still set bg on other
-        # canvas implementations, so only forward options that Tk understands.
         if kwargs:
             return super().configure(**kwargs)
         return None
@@ -106,8 +115,7 @@ class NavItem(tk.Canvas):
 
     def _hover_in(self) -> None:
         self._hover = True
-        self._animate_to(self.palette.surface_pressed if self._selected
-                         else self.palette.surface_hover)
+        self._animate_to(self._target_background())
 
     def _hover_out(self) -> None:
         self._hover = False
@@ -123,7 +131,7 @@ class NavItem(tk.Canvas):
 
     def _animate_to(self, target: str) -> None:
         self._cancel_animation()
-        if not theme.animations_enabled():
+        if not theme.animations_enabled() or self._selected:
             self._bg = target
             self._paint()
             return
@@ -148,20 +156,21 @@ class NavItem(tk.Canvas):
         p, px = self.palette, lambda value: theme.px(value, self.scale)
         width = max(px(80), self.winfo_width())
         height = max(px(24), self.winfo_height())
-        left, right = px(7), width - px(7)
-        top, bottom = px(2), height - px(2)
+        left, right = px(8), width - px(8)
+        top, bottom = px(3), height - px(3)
         _rounded(self, left, top, right, bottom, px(8), fill=self._bg, outline="")
-        if self._selected:
-            _rounded(self, px(9), px(12), px(12), height - px(12), px(2),
-                     fill=p.accent, outline="")
         focused = self.focus_get() is self
         if focused:
             _rounded(self, left, top, right, bottom, px(8), fill="",
                      outline=p.accent, width=px(1))
-        self.create_text(px(22), height / 2, text=self._glyph, anchor="w",
-                         font=self._selected_font if self._selected else self._normal_font,
-                         fill=p.accent if self._selected else p.muted if not self._hover else p.text)
-        self.create_text(px(42), height / 2, text=self._text, anchor="w",
+
+        tile = px(26)
+        tile_x, tile_y = px(12), (height - tile) / 2
+        _rounded(self, tile_x, tile_y, tile_x + tile, tile_y + tile, px(7),
+                 fill=p.surface_pressed if self._selected else self._tint, outline="")
+        self.create_text(tile_x + tile / 2, tile_y + tile / 2, text=self._glyph,
+                         font=self._normal_font, fill=p.text if self._selected else "#ffffff")
+        self.create_text(px(46), height / 2, text=self._text, anchor="w",
                          font=self._selected_font if self._selected else self._normal_font,
                          fill=p.text if self._selected or self._hover else p.muted)
 
@@ -178,6 +187,7 @@ class SettingsWindow:
         self.on_close = on_close
         self.on_page = on_page
         self.hwnd = 0
+        self.dpi = 1.0
         self.scale = 1.0
         self.maximized = False
         self._restore_geometry = ""
@@ -190,6 +200,7 @@ class SettingsWindow:
         self.pages: dict[str, object] = {}
         self._rail_buttons: dict[str, NavItem] = {}
         self._transition_job = None
+        self._rail_px = theme.px(theme.RAIL_WIDTH, 1.0)
 
         root.withdraw()
         root.overrideredirect(True)
@@ -199,12 +210,20 @@ class SettingsWindow:
 
         root.update_idletasks()
         self.hwnd = int(root.winfo_id())
-        self.scale = max(1.0, theme.dpi_for_window(self.hwnd) / 96.0)
+        self.dpi = max(1.0, theme.dpi_for_window(self.hwnd) / 96.0)
+        # A settings window keeps a comfortable density on small screens, but
+        # the same UI looks tiny when the window is opened large on a HiDPI
+        # display.  Scale the controls with the physical window width so the
+        # rail, labels and cards keep the proportions of the reference layout.
+        physical_width = theme.px(self.state.width, self.dpi)
+        density = max(1.0, min(1.45, physical_width / 1140.0))
+        self.scale = self.dpi * density
         effects.apply_window_effects(self.hwnd, palette)
         self.font_family = self._pick_font()
         self.fonts = self._make_fonts()
         self._build()
         self._place_initial()
+        self.root.after_idle(self._fit_rail)
         self._bind_chrome()
         self.apply_model()
         root.deiconify()
@@ -242,6 +261,7 @@ class SettingsWindow:
             "display": tkfont.Font(self.root, family=display_family, size=px(theme.FONT_DISPLAY), weight="bold"),
             "title": tkfont.Font(self.root, family=self.font_family, size=px(theme.FONT_TITLE), weight="bold"),
             "head": tkfont.Font(self.root, family=self.font_family, size=px(theme.FONT_HEAD), weight="bold"),
+            "row": tkfont.Font(self.root, family=self.font_family, size=px(theme.FONT_HEAD)),
             "nav_selected": tkfont.Font(self.root, family=self.font_family, size=px(theme.FONT_TEXT), weight="bold"),
             "nav": tkfont.Font(self.root, family=self.font_family, size=px(theme.FONT_TEXT)),
             "text": tkfont.Font(self.root, family=self.font_family, size=px(theme.FONT_TEXT)),
@@ -253,95 +273,134 @@ class SettingsWindow:
     def _build(self) -> None:
         p, px = self.palette, lambda value: theme.px(value, self.scale)
         self.root.configure(bg=p.base)
+        self._rail_px = px(theme.RAIL_WIDTH)
 
-        self.titlebar = tk.Frame(self.root, bg=p.base, height=px(theme.TITLE_H))
-        self.titlebar.pack(side="top", fill="x")
-        self.titlebar.pack_propagate(False)
+        # The top strip is a real rail/content pair, not a separate title bar:
+        # search lives in the rail, while the page title is centred over content.
+        self.chrome = tk.Frame(self.root, bg=p.base, height=px(theme.TITLE_H))
+        self.chrome.pack(side="top", fill="x")
+        self.chrome.pack_propagate(False)
+        self.side_head = tk.Frame(self.chrome, bg=p.surface, width=self._rail_px)
+        self.side_head.pack(side="left", fill="y")
+        self.side_head.pack_propagate(False)
+        self.search = SearchField(self.side_head, p, self.fonts, self.scale,
+                                  placeholder=self.text("settings.iconify_search_button", "Search"),
+                                  on_change=self._filter_nav)
+        self.search.pack(fill="x", padx=px(14), pady=(px(8), px(4)))
 
-        self.app_mark = tk.Label(self.titlebar, text="\u26a1", bg=p.base, fg=p.accent,
-                                 font=self.fonts["head"], anchor="w")
-        self.app_mark.pack(side="left", padx=(px(theme.PAD), px(8)))
-        self.title_label = tk.Label(self.titlebar, text=self.text("settings.title", "Settings"),
-                                    bg=p.base, fg=p.text, font=self.fonts["head"], anchor="w")
-        self.title_label.pack(side="left")
-
-        for glyph, command, name in (("\u2715", self.close, "close"),
-                                     ("\u25a1", self.toggle_maximize, "maximize"),
-                                     ("\u2013", self.iconify, "minimize")):
-            button = tk.Button(self.titlebar, text=glyph, command=command, name=name,
+        self.head = tk.Frame(self.chrome, bg=p.base)
+        self.head.pack(side="left", fill="both", expand=True)
+        self.page_title_label = tk.Label(self.head, text="", bg=p.base, fg=p.text,
+                                         font=self.fonts["title"], anchor="center")
+        self.page_title_label.place(relx=0.5, rely=0.5, anchor="center")
+        controls = tk.Frame(self.head, bg=p.base)
+        controls.pack(side="right", padx=(0, px(8)), pady=px(10))
+        for glyph, command, name in (("\u2715", self.close, "close"),):
+            button = tk.Button(controls, text=glyph, command=command, name=name,
                                bg=p.base, fg=p.muted, activebackground=p.surface_hover,
                                activeforeground=p.text, bd=0, relief="flat",
-                               font=self.fonts["label"], width=3, cursor="hand2",
+                               font=self.fonts["text"], width=3, cursor="hand2",
                                takefocus=True, highlightthickness=0)
-            button.pack(side="right", padx=(0, px(2)), pady=px(6))
-            if name == "close":
-                button.bind("<Enter>", lambda _event, b=button: b.configure(bg=p.danger, fg="#ffffff"))
-                button.bind("<Leave>", lambda _event, b=button: b.configure(bg=p.base, fg=p.muted))
-            else:
-                button.bind("<Enter>", lambda _event, b=button: b.configure(bg=p.surface_hover, fg=p.text))
-                button.bind("<Leave>", lambda _event, b=button: b.configure(bg=p.base, fg=p.muted))
+            button.pack(side="right", padx=(0, px(2)))
+            button.bind("<Enter>", lambda _event, b=button: b.configure(bg=p.danger, fg="#ffffff"))
+            button.bind("<Leave>", lambda _event, b=button: b.configure(bg=p.base, fg=p.muted))
+
+        # Kept as the hidden app-title label: the page title above is the visible
+        # heading, while this is updated by translation code and tests.
+        self.title_label = tk.Label(self.root, text=self.text("settings.title", "Settings"),
+                                    bg=p.base, fg=p.text, font=self.fonts["head"])
 
         body = tk.Frame(self.root, bg=p.base)
         body.pack(side="top", fill="both", expand=True)
-        tk.Frame(self.root, bg=p.line, height=px(1)).place(x=0, y=px(theme.TITLE_H),
-                                                           relwidth=1)
 
-        self.rail = tk.Frame(body, bg=p.surface, width=px(theme.RAIL_WIDTH))
+        self.rail = tk.Frame(body, bg=p.surface, width=self._rail_px)
         self.rail.pack(side="left", fill="y")
         self.rail.pack_propagate(False)
-        self.divider = tk.Frame(body, bg=p.line, width=px(1))
-        self.divider.pack(side="left", fill="y")
+        self.divider = tk.Frame(self.root, bg=p.line, width=px(1))
+        self.divider.place(x=self._rail_px, y=0, relheight=1)
 
         self.brand = tk.Frame(self.rail, bg=p.surface)
-        self.brand.pack(fill="x", padx=px(16), pady=(px(16), px(18)))
-        mark = tk.Canvas(self.brand, width=px(40), height=px(40), bg=p.surface,
+        self.brand.pack(fill="x", padx=px(20), pady=(px(16), px(24)))
+        mark = tk.Canvas(self.brand, width=px(30), height=px(30), bg=p.surface,
                          highlightthickness=0, bd=0)
         mark.pack(side="left")
         self._draw_mark(mark, p, px)
         brand_text = tk.Frame(self.brand, bg=p.surface)
-        brand_text.pack(side="left", padx=(px(10), 0))
+        brand_text.pack(side="left", padx=(px(12), 0))
         tk.Label(brand_text, text="FnthinkBattery", bg=p.surface, fg=p.text,
                  font=self.fonts["head"], anchor="w").pack(anchor="w")
         tk.Label(brand_text, text="BATTERY MONITOR", bg=p.surface, fg=p.muted,
-                 font=self.fonts["eyebrow"], anchor="w").pack(anchor="w", pady=(px(1), 0))
+                 font=self.fonts["eyebrow"], anchor="w").pack(anchor="w", pady=(px(2), 0))
 
         self.version_label = tk.Label(self.rail, text="", bg=p.surface, fg=p.muted,
-                                      font=self.fonts["small"], anchor="w")
-        self.version_label.pack(side="bottom", fill="x", padx=px(22), pady=px(16))
+                                      font=self.fonts["small"], anchor="center")
+        self.version_label.pack(side="bottom", fill="x", padx=px(16), pady=px(16))
 
         nav = tk.Frame(self.rail, bg=p.surface)
-        nav.pack(fill="x", padx=px(8))
+        nav.pack(fill="x", padx=px(10), pady=(px(32), 0))
+        self.nav = nav
         for page in PAGE_ORDER:
             item = NavItem(nav, NAV_GLYPHS.get(page, "\u2022"),
                            self.text("settings." + page, page.title()),
                            p, self.fonts, self.scale,
-                           command=lambda name=page: self.show_page(name))
-            item.pack(fill="x", pady=px(1))
+                           command=lambda name=page: self.show_page(name),
+                           tint=NAV_TINTS.get(page, p.accent))
+            item.pack(fill="x", pady=px(2))
             self._rail_buttons[page] = item
 
         self.content = tk.Frame(body, bg=p.base)
         self.content.pack(side="left", fill="both", expand=True)
 
         self.show_page(self._current_page, notify=False)
+        self.root.focus_set()
+
+    def _fit_rail(self, _event=None) -> None:
+        """Keep the rail near a quarter of the window instead of fixed pixels."""
+        if not self.root.winfo_exists():
+            return
+        width = self.root.winfo_width()
+        if width <= 1:
+            return
+        px = lambda value: theme.px(value, self.scale)
+        rail = int(max(px(190), min(px(330), width * 0.266)))
+        if rail == self._rail_px:
+            return
+        self._rail_px = rail
+        self.side_head.configure(width=rail)
+        self.rail.configure(width=rail)
+        self.divider.place_configure(x=rail)
 
     def _draw_mark(self, canvas: tk.Canvas, p: theme.Palette, px) -> None:
-        """A small battery mark: a rounded body and a terminal, drawn in accent."""
-        canvas.create_rectangle(px(7), px(11), px(30), px(29), outline=p.accent,
-                                width=px(2), fill=p.surface)
-        canvas.create_rectangle(px(30), px(16), px(34), px(24), outline=p.accent,
-                                fill=p.accent)
-        canvas.create_rectangle(px(11), px(15), px(17), px(20), outline="", fill=p.accent)
+        """A round avatar tile with a white battery mark."""
+        canvas.create_oval(0, 0, px(30), px(30), fill=p.accent, outline="")
+        canvas.create_rectangle(px(7), px(10), px(21), px(20), outline="#ffffff",
+                                width=px(2), fill=p.accent)
+        canvas.create_rectangle(px(21), px(13), px(24), px(17), outline="#ffffff",
+                                fill="#ffffff")
+        canvas.create_rectangle(px(9), px(13), px(15), px(15), outline="", fill="#ffffff")
 
     def _nav_text(self, page: str, label: str) -> str:
         return "%s   %s" % (NAV_GLYPHS.get(page, "\u2022"), label)
+
+    def _filter_nav(self, query: str) -> None:
+        needle = query.strip().casefold()
+        for page in PAGE_ORDER:
+            item = self._rail_buttons.get(page)
+            if item is None:
+                continue
+            label = self.text("settings." + page, page.title()).casefold()
+            if not needle or needle in label:
+                item.pack(fill="x", pady=theme.px(2, self.scale))
+            else:
+                item.pack_forget()
 
     def _paint_nav(self, selected: str) -> None:
         for name, item in self._rail_buttons.items():
             item.set_selected(name == selected)
 
     def _place_initial(self) -> None:
-        width = theme.px(self.state.width, self.scale)
-        height = theme.px(self.state.height, self.scale)
+        width = theme.px(self.state.width, self.dpi)
+        height = theme.px(self.state.height, self.dpi)
         if self.state.x is not None and self.state.y is not None:
             left, top = self.state.x, self.state.y
         else:
@@ -354,13 +413,12 @@ class SettingsWindow:
     # ---------------- chrome behaviour
 
     def _bind_chrome(self) -> None:
-        self.titlebar.bind("<Button-1>", self._drag_start)
-        self.titlebar.bind("<B1-Motion>", self._drag_move)
-        self.app_mark.bind("<Button-1>", self._drag_start)
-        self.app_mark.bind("<B1-Motion>", self._drag_move)
-        self.title_label.bind("<Button-1>", self._drag_start)
-        self.title_label.bind("<B1-Motion>", self._drag_move)
-        self.titlebar.bind("<Double-Button-1>", lambda _event: self.toggle_maximize())
+        self.root.bind("<Configure>", self._fit_rail, add="+")
+        self.head.bind("<Button-1>", self._drag_start)
+        self.head.bind("<B1-Motion>", self._drag_move)
+        self.page_title_label.bind("<Button-1>", self._drag_start)
+        self.page_title_label.bind("<B1-Motion>", self._drag_move)
+        self.head.bind("<Double-Button-1>", lambda _event: self.toggle_maximize())
 
         self.root.bind("<Motion>", self._pointer)
         self.root.bind("<Button-1>", self._resize_start, add="+")
@@ -403,7 +461,7 @@ class SettingsWindow:
 
     def _zone(self, x: int, y: int) -> tuple:
         width, height = self.root.winfo_width(), self.root.winfo_height()
-        edge = theme.px(RESIZE_BORDER, self.scale)
+        edge = theme.px(RESIZE_BORDER, self.dpi)
         zone = []
         if y < edge:
             zone.append("n")
@@ -428,8 +486,8 @@ class SettingsWindow:
             return
         zone, x0, y0, left, top, width, height = self._resize
         dx, dy = event.x_root - x0, event.y_root - y0
-        minimum_w = theme.px(720, self.scale)
-        minimum_h = theme.px(520, self.scale)
+        minimum_w = theme.px(720, self.dpi)
+        minimum_h = theme.px(520, self.dpi)
         if "w" in zone:
             width, left = max(minimum_w, width - dx), left + dx
             if width == minimum_w:
@@ -487,6 +545,7 @@ class SettingsWindow:
         else:
             target.frame.pack(fill="both", expand=True)
         self._paint_nav(page)
+        self.page_title_label.configure(text=self.text("settings." + page, page.title()))
         self._current_page = page
         if self.model:
             target.apply(self.model)
@@ -573,6 +632,9 @@ class SettingsWindow:
 
     def _refresh_texts(self) -> None:
         self.title_label.configure(text=self.text("settings.title", "Settings"))
+        self.page_title_label.configure(
+            text=self.text("settings." + self._current_page, self._current_page.title()))
+        self.search.set_placeholder(self.text("settings.iconify_search_button", "Search"))
         for page, item in self._rail_buttons.items():
             item.set_text(self.text("settings." + page, page.title()))
         for page, view in self.pages.items():
@@ -581,7 +643,8 @@ class SettingsWindow:
                 header.set_title(self.text("settings." + page, page.title()))
         version = self.model.get("version")
         if isinstance(version, str) and version:
-            self.version_label.configure(text="v" + version)
+            self.version_label.configure(
+                text=self.text("settings.version", "Version {version}").format(version=version))
         self._paint_nav(self._current_page)
 
     def show_error(self, message: str) -> None:
@@ -629,22 +692,22 @@ class SettingsWindow:
         geometry = self.state
         if self.maximized and self._restore_rect is not None:
             left, top, physical_w, physical_h = self._restore_rect
-            width = round(physical_w / self.scale)
-            height = round(physical_h / self.scale)
+            width = round(physical_w / self.dpi)
+            height = round(physical_h / self.dpi)
             x, y = left, top
         elif self.maximized:
             width, height = geometry.width, geometry.height
             x, y = geometry.x, geometry.y
         else:
-            width = round(self.root.winfo_width() / self.scale)
-            height = round(self.root.winfo_height() / self.scale)
+            width = round(self.root.winfo_width() / self.dpi)
+            height = round(self.root.winfo_height() / self.dpi)
             x, y = self.root.winfo_x(), self.root.winfo_y()
         selected = self.selected_device_key if isinstance(self.selected_device_key, str) else None
         return WindowState(
             width=max(320, min(16384, width)), height=max(240, min(16384, height)),
             rail_expanded=True,
             x=x, y=y,
-            dpi=round(self.scale * 96), monitor=geometry.monitor,
+            dpi=round(self.dpi * 96), monitor=geometry.monitor,
             maximized=self.maximized, page=self._current_page,
             selected_device_key=selected,
             scroll_offset=geometry.scroll_offset,

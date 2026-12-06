@@ -68,42 +68,53 @@ def _rounded(canvas: tk.Canvas, x0: float, y0: float, x1: float, y1: float,
 
 
 class Card(tk.Frame):
-    """A rounded surface with an optional title, hint and right-hand control.
-
-    Tk has no rounded frame. A square surface sits inside this frame and four
-    tiny canvases paint the page colour back over its corners, so the card
-    reads as rounded while every child stays a real widget with its own HWND.
-    """
+    """A neutral settings row with an optional coloured icon and a right control."""
 
     def __init__(self, master, palette: theme.Palette, fonts, scale: float = 1.0,
                  title: str = "", hint: str = "", control: tk.Widget | None = None,
-                 radius: int | None = None):
+                 radius: int | None = None, icon: str = "", tint: str = ""):
         super().__init__(master, bg=palette.base)
         self.palette = palette
         self.scale = scale
         self._radius = theme.px(radius if radius is not None else theme.CARD_RADIUS, scale)
-        self.border = tk.Frame(self, bg=palette.line)
-        self.border.pack(fill="both", expand=True)
-        self.inner = tk.Frame(self.border, bg=palette.surface)
-        self.inner.pack(fill="both", expand=True, padx=theme.px(1, scale),
-                        pady=theme.px(1, scale))
+        self.inner = tk.Frame(self, bg=palette.card)
+        self.inner.pack(fill="both", expand=True)
+        self.border = self.inner
         self.inner.columnconfigure(0, weight=1)
-        self.inner.rowconfigure(0, weight=1)
-        pad = theme.px(18, scale)
+        pad = theme.px(14, scale)
+        vpad = theme.px(12, scale)
 
-        text = tk.Frame(self.inner, bg=palette.surface)
-        text.grid(row=0, column=0, sticky="nw", padx=(pad, theme.px(16, scale)), pady=pad)
-        self.title_label = tk.Label(text, text=title, bg=palette.surface, fg=palette.text,
-                                    font=fonts["head"], anchor="w", justify="left")
+        self.lead = tk.Frame(self.inner, bg=palette.card)
+        self.lead.grid(row=0, column=0, sticky="nsew", padx=(pad, theme.px(10, scale)),
+                       pady=(vpad, 0 if hint else vpad))
+        self.lead.columnconfigure(1, weight=1)
+        self._has_icon = bool(icon)
+        if icon:
+            tile = tk.Canvas(self.lead, width=theme.px(28, scale), height=theme.px(28, scale),
+                             bg=palette.card, highlightthickness=0, bd=0)
+            tile.grid(row=0, column=0, rowspan=2, padx=(0, theme.px(10, scale)))
+            _rounded(tile, 1, 1, theme.px(27, scale), theme.px(27, scale), theme.px(7, scale),
+                     fill=tint or palette.accent, outline="")
+            tile.create_text(theme.px(14, scale), theme.px(14, scale), text=icon,
+                             font=fonts["text"], fill="#ffffff")
+
+        text = tk.Frame(self.lead, bg=palette.card)
+        text.grid(row=0, column=1, sticky="w")
+        text.columnconfigure(0, weight=1)
+        self.title_label = tk.Label(text, text=title, bg=palette.card, fg=palette.text,
+                                    font=fonts.get("row", fonts["head"]), anchor="w", justify="left")
         self.title_label.pack(anchor="w")
-        self.hint_label = tk.Label(text, text=hint, bg=palette.surface, fg=palette.muted,
+        self.hint_label = tk.Label(self.inner, text=hint, bg=palette.card, fg=palette.muted,
                                    font=fonts["small"], anchor="w", justify="left",
-                                   wraplength=theme.px(500, scale))
+                                   wraplength=theme.px(560, scale))
         if hint:
-            self.hint_label.pack(anchor="w", pady=(theme.px(4, scale), 0))
+            self.hint_label.grid(row=1, column=0, columnspan=2, sticky="w",
+                                 padx=(pad + (theme.px(38, scale) if icon else 0), pad),
+                                 pady=(theme.px(3, scale), theme.px(10, scale)))
 
-        self.control_slot = tk.Frame(self.inner, bg=palette.surface)
-        self.control_slot.grid(row=0, column=1, sticky="e", padx=(0, pad), pady=pad)
+        self.control_slot = tk.Frame(self.inner, bg=palette.card)
+        self.control_slot.grid(row=0, column=1, sticky="e", padx=(0, pad),
+                               pady=theme.px(10, scale))
         if control is not None:
             control.pack()
 
@@ -120,10 +131,17 @@ class Card(tk.Frame):
         self._corner_job = self.after_idle(self._place_corners)
         self.bind("<Destroy>", self._cancel_corner_job, add="+")
 
+    def enable_divider(self) -> None:
+        """Draw the hairline that separates this row from the one above it."""
+        if getattr(self, "_divider", None) is not None:
+            return
+        self._divider = tk.Frame(self, bg=self.palette.line, height=theme.px(1, self.scale))
+        self._divider.pack(fill="x", padx=theme.px(14, self.scale), before=self.inner)
+
     def _wrap_hint(self, _event=None) -> None:
-        width = self.inner.winfo_width() - theme.px(36, self.scale)
-        control = self.control_slot.winfo_width()
-        available = max(theme.px(180, self.scale), width - control)
+        width = self.winfo_width() - theme.px(32, self.scale)
+        icon = theme.px(38, self.scale) if getattr(self, "_has_icon", False) else 0
+        available = max(theme.px(160, self.scale), width - icon)
         self.hint_label.configure(wraplength=available)
 
     def _cancel_corner_job(self, _event=None) -> None:
@@ -144,8 +162,8 @@ class Card(tk.Frame):
             "sw": (0, -radius, radius * 2, radius),
             "se": (-radius, -radius, radius, radius),
         }
-        canvas.create_oval(*boxes[corner], fill=self.palette.surface,
-                           outline=self.palette.line, width=1)
+        canvas.create_oval(*boxes[corner], fill=self.palette.card,
+                           outline=self.palette.card, width=1)
 
     def _place_corners(self, _event=None) -> None:
         if not self.winfo_exists():
@@ -168,9 +186,84 @@ class Card(tk.Frame):
     def set_hint(self, text: str) -> None:
         self.hint_label.configure(text=text)
         if text and not self.hint_label.winfo_manager():
-            self.hint_label.pack(anchor="w", pady=(theme.px(4, self.scale), 0))
+            self.hint_label.grid(row=1, column=0, columnspan=2, sticky="w",
+                                 padx=(theme.px(14, self.scale)
+                                       + (theme.px(38, self.scale) if self._has_icon else 0),
+                                       theme.px(14, self.scale)),
+                                 pady=(theme.px(3, self.scale), theme.px(10, self.scale)))
         elif not text and self.hint_label.winfo_manager():
-            self.hint_label.pack_forget()
+            self.hint_label.grid_remove()
+        if text:
+            self.lead.grid_configure(pady=(theme.px(12, self.scale), 0))
+        else:
+            self.lead.grid_configure(pady=theme.px(12, self.scale))
+
+
+class CardGroup(tk.Frame):
+    """One rounded card that owns several setting rows and their hairlines."""
+
+    def __init__(self, master, palette: theme.Palette, fonts, scale: float = 1.0):
+        super().__init__(master, bg=palette.base)
+        self.palette = palette
+        self.scale = scale
+        self.radius = theme.px(theme.CARD_RADIUS, scale)
+        self.inner = tk.Frame(self, bg=palette.card)
+        self.inner.pack(fill="both", expand=True)
+        self.rows: list[Card] = []
+        self._corners = {}
+        for corner in ("nw", "ne", "sw", "se"):
+            canvas = tk.Canvas(self, width=self.radius, height=self.radius,
+                               bg=palette.base, highlightthickness=0, bd=0)
+            canvas.place(x=0, y=0, width=self.radius, height=self.radius)
+            self._corners[corner] = canvas
+            self._paint_corner(canvas, corner)
+            tk.Misc.lift(canvas)
+        self.bind("<Configure>", self._place_corners, add="+")
+        self._corner_job = None
+        self.bind("<Destroy>", self._cancel_corner_job, add="+")
+
+    def add(self, card: Card) -> None:
+        if self.rows:
+            card.enable_divider()
+        card.pack(fill="x")
+        self.rows.append(card)
+        self._place_corners()
+
+    def _paint_corner(self, canvas: tk.Canvas, corner: str) -> None:
+        radius = self.radius
+        canvas.delete("all")
+        boxes = {
+            "nw": (0, 0, radius * 2, radius * 2),
+            "ne": (-radius, 0, radius, radius * 2),
+            "sw": (0, -radius, radius * 2, radius),
+            "se": (-radius, -radius, radius, radius),
+        }
+        canvas.create_oval(*boxes[corner], fill=self.palette.card,
+                           outline=self.palette.card, width=1)
+
+    def _cancel_corner_job(self, _event=None) -> None:
+        job = getattr(self, "_corner_job", None)
+        if job is not None:
+            try:
+                self.after_cancel(job)
+            except tk.TclError:
+                pass
+            self._corner_job = None
+
+    def _place_corners(self, _event=None) -> None:
+        if not self.winfo_exists():
+            self._corner_job = None
+            return
+        self._corner_job = None
+        width, height = self.winfo_width(), self.winfo_height()
+        radius = self.radius
+        positions = {
+            "nw": (0, 0), "ne": (width - radius, 0),
+            "sw": (0, height - radius), "se": (width - radius, height - radius),
+        }
+        for corner, (x, y) in positions.items():
+            self._corners[corner].place(x=x, y=y, width=radius, height=radius)
+            tk.Misc.lift(self._corners[corner])
 
 
 class PageHeader(tk.Frame):
@@ -196,48 +289,148 @@ class PageHeader(tk.Frame):
 
 class Section(tk.Label):
     def __init__(self, master, text: str, palette: theme.Palette, fonts, scale: float = 1.0):
-        super().__init__(master, text=text.upper() if text.isascii() else text,
-                         bg=palette.base, fg=palette.accent, font=fonts["label"], anchor="w")
+        super().__init__(master, text=text, bg=palette.base, fg=palette.muted,
+                         font=fonts["small"], anchor="w")
         self.configure(pady=theme.px(2, scale))
 
 
-class ActionButton(tk.Button):
+class ActionButton(tk.Canvas):
+    """A small, fully drawn button with real rounded corners.
+
+    Tk's native Button is a square Windows control; drawing it on a Canvas is
+    the only way to keep the same radius and hover colour as the rest of the
+    settings surface.
+    """
+
     def __init__(self, master, text: str, command, palette: theme.Palette, fonts,
                  scale: float = 1.0, variant: str = "secondary"):
         self.variant = variant
+        self.palette = palette
+        self.scale = scale
+        self._font = fonts["text"]
+        self._command = command
+        self._text = str(text)
+        self._state = "normal"
         if variant == "primary":
             background, foreground = palette.accent, palette.on_accent
             hover, pressed = palette.accent_hover, palette.accent_hover
         elif variant == "ghost":
-            background, foreground = palette.surface, palette.accent
+            background, foreground = palette.card, palette.accent
             hover, pressed = palette.surface_hover, palette.surface_pressed
         else:
             background, foreground = palette.surface_hover, palette.text
             hover, pressed = palette.surface_pressed, palette.surface_pressed
-        super().__init__(master, text=text, command=command, bg=background,
-                         fg=foreground, activebackground=pressed,
-                         activeforeground=foreground, disabledforeground=palette.muted,
-                         relief="flat", bd=0, padx=theme.px(16, scale), pady=theme.px(8, scale),
-                         font=fonts["text"], cursor="hand2", takefocus=True,
-                         highlightthickness=theme.px(1, scale),
-                         highlightbackground=background if variant == "primary" else palette.line,
-                         highlightcolor=palette.accent)
-        self.palette = palette
-        self.scale = scale
         self._background = background
+        self._foreground = foreground
         self._hover = hover
-        self.bind("<Enter>", lambda _event: self._hover_in(), add="+")
-        self.bind("<Leave>", lambda _event: self._hover_out(), add="+")
+        self._pressed = pressed
+        self._pad_x = theme.px(14, scale)
+        self._height = max(theme.px(30, scale),
+                           self._font.metrics("linespace") + theme.px(14, scale))
+        self._hovering = False
+        self._pressed_visual = False
+        super().__init__(master, width=self._measure(), height=self._height,
+                         bg=master.cget("bg"), highlightthickness=0, bd=0,
+                         takefocus=True, cursor="hand2")
+        self.bind("<ButtonPress-1>", lambda _event: self._set_pressed(True), add="+")
+        self.bind("<ButtonRelease-1>", lambda _event: self._set_pressed(False), add="+")
+        self.bind("<Button-1>", self._clicked)
+        self.bind("<space>", self._clicked)
+        self.bind("<Return>", self._clicked)
+        self.bind("<Enter>", lambda _event: self._set_hover(True), add="+")
+        self.bind("<Leave>", lambda _event: self._set_hover(False), add="+")
+        self.bind("<FocusIn>", lambda _event: self._draw(), add="+")
+        self.bind("<FocusOut>", lambda _event: self._draw(), add="+")
+        self.bind("<Configure>", lambda _event: self._draw(), add="+")
+        self._draw()
 
-    def _hover_in(self) -> None:
-        if str(self.cget("state")) != "disabled":
-            self.configure(bg=self._hover)
+    def _measure(self) -> int:
+        return max(theme.px(62, self.scale),
+                   self._font.measure(self._text) + self._pad_x * 2)
 
-    def _hover_out(self) -> None:
-        self.configure(bg=self._background)
+    def _apply_text(self) -> None:
+        width = self._measure()
+        super().configure(width=width)
+        self._draw()
+
+    def configure(self, **kwargs):
+        text = kwargs.pop("text", None)
+        state = kwargs.pop("state", None)
+        command = kwargs.pop("command", None)
+        if command is not None:
+            self._command = command
+        if text is not None:
+            self._text = str(text)
+            self._apply_text()
+        if state is not None:
+            self._state = str(state)
+            self.configure(cursor="arrow" if self._state == "disabled" else "hand2")
+            self._draw()
+        if kwargs:
+            return super().configure(**kwargs)
+        return None
+
+    config = configure
+
+    def cget(self, key):
+        if key == "text":
+            return self._text
+        if key == "state":
+            return self._state
+        return super().cget(key)
+
+    def invoke(self):
+        if self._state == "disabled":
+            return None
+        if self._command is not None:
+            return self._command()
+        return None
 
     def set_text(self, text: str) -> None:
-        self.configure(text=text)
+        self._text = str(text)
+        self._apply_text()
+
+    def _clicked(self, _event=None):
+        if self._state == "disabled":
+            return "break"
+        self.invoke()
+        return "break"
+
+    def _set_hover(self, hovering: bool) -> None:
+        self._hovering = hovering
+        self._draw()
+
+    def _set_pressed(self, pressed: bool) -> None:
+        self._pressed_visual = pressed
+        self._draw()
+
+    def _draw(self) -> None:
+        if not self.winfo_exists():
+            return
+        self.delete("all")
+        p, px = self.palette, lambda value: theme.px(value, self.scale)
+        width = max(self._measure(), self.winfo_width())
+        height = max(px(1), self.winfo_height()) if self.winfo_height() > 1 else self._height
+        disabled = self._state == "disabled"
+        if disabled:
+            fill = self._background
+            text = p.muted
+        elif self._pressed_visual:
+            fill = self._pressed
+            text = self._foreground
+        elif self._hovering:
+            fill = self._hover
+            text = self._foreground
+        else:
+            fill = self._background
+            text = self._foreground
+        radius = px(7)
+        _rounded(self, 1, 1, width - 1, height - 1, radius, fill=fill, outline="")
+        self.create_text(width / 2, height / 2, text=self._text, font=self._font,
+                         fill=text, anchor="center")
+        if self.focus_get() is self and not disabled:
+            _rounded(self, 1, 1, width - 1, height - 1, radius, fill="",
+                     outline=p.accent, width=px(1))
 
 
 class Toggle(tk.Canvas):
@@ -251,8 +444,8 @@ class Toggle(tk.Canvas):
                  palette: theme.Palette | None = None, scale: float = 1.0):
         self.palette = palette or theme.DARK
         self.scale = scale
-        self.width = theme.px(44, scale)
-        self.height = theme.px(24, scale)
+        self.width = theme.px(34, scale)
+        self.height = theme.px(20, scale)
         super().__init__(master, width=self.width, height=self.height,
                          bg=master.cget("bg"), highlightthickness=0, bd=0, takefocus=True)
         self._value = bool(value)
@@ -383,9 +576,9 @@ class _ChoicePopup(tk.Toplevel):
             self.attributes("-transparentcolor", self._key)
             self._transparent = True
         except tk.TclError:
-            self.configure(bg=self.palette.surface)
+            self.configure(bg=self.palette.card)
         self.canvas = tk.Canvas(self, width=self.width, height=self.height,
-                                bg=self._key if self._transparent else self.palette.surface,
+                                bg=self._key if self._transparent else self.palette.card,
                                 highlightthickness=0, bd=0)
         self.canvas.pack(fill="both", expand=True)
         self.canvas.bind("<Motion>", self._motion)
@@ -461,9 +654,9 @@ class _ChoicePopup(tk.Toplevel):
         cv.delete("all")
         if self._transparent:
             _rounded(cv, 1, 1, self.width - 1, self.height - 1, px(10),
-                     fill=p.surface, outline=p.line, width=1)
+                     fill=p.card, outline=p.line, width=1)
         else:
-            cv.create_rectangle(0, 0, self.width, self.height, fill=p.surface, outline=p.line)
+            cv.create_rectangle(0, 0, self.width, self.height, fill=p.card, outline=p.line)
         if not self.labels:
             return
         top = self.pad
@@ -601,9 +794,9 @@ class Choice(tk.Canvas):
         self._open = False
         self._hover = False
         self._applying = False
-        self._request_width = max(theme.px(168, scale), theme.px(width * 9 + 28, scale))
-        super().__init__(master, width=self._request_width, height=theme.px(38, scale),
-                         bg=palette.surface, highlightthickness=0, bd=0,
+        self._request_width = max(theme.px(156, scale), theme.px(width * 8 + 28, scale))
+        super().__init__(master, width=self._request_width, height=theme.px(30, scale),
+                         bg=palette.card, highlightthickness=0, bd=0,
                          takefocus=True, cursor="hand2")
         self.bind("<Button-1>", self._toggle_popup)
         self.bind("<space>", self._toggle_popup)
@@ -700,18 +893,17 @@ class Choice(tk.Canvas):
         width = max(px(80), self.winfo_width() or self._request_width)
         height = max(px(24), self.winfo_height() or px(38))
         focused = self.focus_get() is self
-        fill = p.surface_hover if self._hover or self._open else p.surface
-        outline = p.accent if focused or self._open else p.line
-        _rounded(self, px(1), px(1), width - px(1), height - px(1), px(9),
-                 fill=fill, outline=outline, width=px(1))
+        if self._hover or self._open or focused:
+            _rounded(self, px(1), px(1), width - px(1), height - px(1), px(8),
+                     fill=p.surface_hover, outline=p.accent if focused or self._open else "")
         text = self._label
-        available = width - px(34)
+        available = width - px(38)
         if self._font.measure(text) > available:
             text = self._ellipsis(text, available)
-        self.create_text(px(13), height / 2, text=text, anchor="w",
-                         font=self._font, fill=p.text)
-        self.create_text(width - px(13), height / 2 - px(1), text="\u25be",
-                         anchor="e", font=self._font, fill=p.muted)
+        self.create_text(width - px(24), height / 2, text=text, anchor="e",
+                         font=self._font, fill=p.text if self._hover or self._open else p.muted)
+        self.create_text(width - px(10), height / 2, text="\u203a", anchor="e",
+                         font=self._font, fill=p.muted)
 
     def _ellipsis(self, text: str, available: int) -> str:
         while text and self._font.measure(text) > available:
@@ -926,13 +1118,91 @@ class InfoBar(tk.Frame):
         self.pack_forget()
 
 
+class SearchField(tk.Canvas):
+    """A rounded search field that filters the navigation, not a fake ornament."""
+
+    HEIGHT = 36
+
+    def __init__(self, master, palette: theme.Palette, fonts, scale: float = 1.0,
+                 placeholder: str = "Search", on_change=None):
+        self.palette = palette
+        self.scale = scale
+        self._font = fonts["text"]
+        self._placeholder = placeholder
+        self._on_change = on_change
+        self._hint = None
+        super().__init__(master, height=theme.px(self.HEIGHT, scale), bg=master.cget("bg"),
+                         highlightthickness=0, bd=0, takefocus=False)
+        self.var = tk.StringVar()
+        self.entry = tk.Entry(self, textvariable=self.var, bg=palette.surface_hover,
+                              fg=palette.text, insertbackground=palette.text,
+                              relief="flat", bd=0, font=self._font, highlightthickness=0)
+        self._window = self.create_window(theme.px(36, scale), theme.px(20, scale),
+                                          anchor="w", window=self.entry,
+                                          width=theme.px(120, scale), height=theme.px(26, scale))
+        self._hint = tk.Label(self, text=placeholder, bg=palette.surface_hover,
+                              fg=palette.muted, font=self._font, anchor="w")
+        self._hint.bind("<Button-1>", lambda _event: self.entry.focus_set(), add="+")
+        self._hint.place(x=theme.px(38, scale), rely=0.5, anchor="w")
+        self.bind("<Configure>", self._draw, add="+")
+        self.bind("<Button-1>", lambda _event: self.entry.focus_set(), add="+")
+        self.entry.bind("<FocusIn>", lambda _event: self._draw(), add="+")
+        self.entry.bind("<FocusOut>", lambda _event: self._draw(), add="+")
+        self.entry.bind("<Escape>", lambda _event: self.var.set(""), add="+")
+        self.var.trace_add("write", self._changed)
+        self._draw()
+
+    def get(self) -> str:
+        return self.var.get()
+
+    def set_placeholder(self, text: str) -> None:
+        self._placeholder = text
+        self._hint.configure(text=text)
+        self._draw()
+
+    def _changed(self, *_args) -> None:
+        self._draw()
+        if self._on_change is not None:
+            self._on_change(self.var.get())
+
+    def _draw(self, _event=None) -> None:
+        if not self.winfo_exists():
+            return
+        self.delete("chrome")
+        p, px = self.palette, lambda value: theme.px(value, self.scale)
+        width = max(px(120), self.winfo_width())
+        height = max(px(30), self.winfo_height())
+        focused = self.focus_get() is self.entry
+        _rounded(self, px(1), px(1), width - px(1), height - px(1), px(10),
+                 fill=p.surface_hover, outline=p.accent if focused else "", width=px(1),
+                 tags="chrome")
+        centre_y = height / 2
+        self.create_oval(px(14), centre_y - px(6), px(26), centre_y + px(6),
+                         outline=p.muted, width=px(1.5), tags="chrome")
+        self.create_line(px(25), centre_y + px(5), px(30), centre_y + px(10),
+                         fill=p.muted, width=px(1.5), tags="chrome")
+        self.coords(self._window, px(36), height / 2)
+        self.itemconfigure(self._window, width=max(px(60), width - px(48)),
+                           height=px(26))
+        if not self.var.get():
+            self._hint.place(x=px(38), rely=0.5, anchor="w")
+            self._hint.lift()
+        else:
+            self._hint.place_forget()
+        self.tag_raise(self._window)
+
+    def focus_set(self):
+        self.entry.focus_set()
+        return "break"
+
+
 class Expander(tk.Frame):
     """A disclosure header and its body, drawn with the same card edge as the rest."""
 
-    HEIGHT = 46
+    HEIGHT = 40
 
     def __init__(self, master, title: str, palette: theme.Palette, fonts, scale: float = 1.0,
-                 on_toggle=None):
+                 on_toggle=None, icon: str = "\u25a0", tint: str = ""):
         super().__init__(master, bg=palette.base)
         self.palette = palette
         self.fonts = fonts
@@ -940,6 +1210,8 @@ class Expander(tk.Frame):
         self._on_toggle = on_toggle
         self._open = True
         self._title = title
+        self._icon = icon
+        self._tint = tint or palette.accent
         self._hover = False
         self.header = tk.Canvas(self, height=theme.px(self.HEIGHT, scale), bg=palette.base,
                                 highlightthickness=0, bd=0, takefocus=True, cursor="hand2")
@@ -953,7 +1225,7 @@ class Expander(tk.Frame):
         self.header.bind("<FocusIn>", lambda _event: self._paint(), add="+")
         self.header.bind("<FocusOut>", lambda _event: self._paint(), add="+")
         self.body = tk.Frame(self, bg=palette.base)
-        self.body.pack(fill="x", padx=theme.px(18, scale), pady=(theme.px(10, scale), 0))
+        self.body.pack(fill="x", pady=(theme.px(4, scale), 0))
 
     def _clicked(self, _event=None) -> str:
         self.toggle()
@@ -975,19 +1247,24 @@ class Expander(tk.Frame):
         width = max(px(120), self.header.winfo_width())
         height = max(px(30), self.header.winfo_height())
         focused = self.header.focus_get() is self.header
-        _rounded(self.header, px(1), px(1), width - px(1), height - px(1), px(9),
-                 fill=p.surface_hover if self._hover else p.surface,
-                 outline=p.accent if focused else p.line, width=px(1))
-        self.header.create_text(px(18), height / 2, text=self._title, anchor="w",
-                                font=self.fonts["text"], fill=p.text)
-        self.header.create_text(width - px(18), height / 2, text="\u25be" if self._open else "\u25b8",
+        _rounded(self.header, px(1), px(1), width - px(1), height - px(1), px(8),
+                 fill=p.card if not self._hover else p.surface_hover,
+                 outline=p.accent if focused else "", width=px(1))
+        tile = px(26)
+        tile_x, tile_y = px(12), (height - tile) / 2
+        _rounded(self.header, tile_x, tile_y, tile_x + tile, tile_y + tile, px(7),
+                 fill=self._tint, outline="")
+        self.header.create_text(tile_x + tile / 2, tile_y + tile / 2, text=self._icon,
+                                font=self.fonts["text"], fill="#ffffff")
+        self.header.create_text(px(46), height / 2, text=self._title, anchor="w",
+                                font=self.fonts["row"], fill=p.text)
+        self.header.create_text(width - px(16), height / 2, text="\u25be" if self._open else "\u25b8",
                                 anchor="e", font=self.fonts["text"], fill=p.muted)
 
     def toggle(self) -> None:
         self._open = not self._open
         if self._open:
-            self.body.pack(fill="x", padx=theme.px(18, self.scale),
-                           pady=(theme.px(10, self.scale), 0))
+            self.body.pack(fill="x", pady=(theme.px(4, self.scale), 0))
         else:
             self.body.pack_forget()
         self._paint()

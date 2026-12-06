@@ -15,33 +15,30 @@ class AboutPage(Page):
         ctx = self.ctx
         self.version = Card(self.body, ctx.palette, ctx.fonts, ctx.scale,
                             title="FnthinkBattery",
-                            hint=ctx.tr("settings.version", version=ctx.state.get("version", "")))
+                            hint=ctx.tr("settings.version", version=ctx.state.get("version", "")),
+                            icon="\u26a1", tint="#3b82f6")
         self.version.title_label.configure(font=ctx.fonts["display"])
-        self.version.pack(fill="x", pady=(0, theme.px(8, ctx.scale)))
+        self.version.pack(fill="x", pady=(0, theme.px(2, ctx.scale)))
         badge = tk.Label(self.version.control_slot, text="WINDOWS", bg=ctx.palette.surface_hover,
                          fg=ctx.palette.muted, font=ctx.fonts["eyebrow"], padx=theme.px(10, ctx.scale),
                          pady=theme.px(5, ctx.scale))
         badge.pack()
 
         self.section("settings.support")
-        links = [("\u2699", "menu.diagnostics", "diagnostics"),
-                 ("\u25a3", "settings.data_folder", "openData"),
-                 ("\u25c9", "settings.project", "openProject"),
-                 ("\u2691", "settings.issue", "openIssue")]
-        for glyph, title, action in links:
-            card = Card(self.body, ctx.palette, ctx.fonts, ctx.scale,
-                        title="%s   %s" % (glyph, ctx.tr(title)))
-            card.pack(fill="x", pady=(0, theme.px(8, ctx.scale)))
+        links = [("\u2699", "menu.diagnostics", "diagnostics", "#3b82f6"),
+                 ("\u25a3", "settings.data_folder", "openData", "#8b5cf6"),
+                 ("\u25c9", "settings.project", "openProject", "#22c55e"),
+                 ("\u2691", "settings.issue", "openIssue", "#f59e0b")]
+        for glyph, title, action, tint in links:
+            card = self.card(ctx.tr(title), icon=glyph, tint=tint)
             ActionButton(card.control_slot, ctx.tr("settings.open"),
                          lambda name=action: ctx.command(name), ctx.palette, ctx.fonts,
-                         ctx.scale, variant="secondary").pack()
+                         ctx.scale, variant="ghost").pack()
 
-        card = Card(self.body, ctx.palette, ctx.fonts, ctx.scale,
-                    title="\u24d8  " + ctx.tr("settings.iconify_licenses"))
-        card.pack(fill="x", pady=(0, theme.px(8, ctx.scale)))
+        card = self.card(ctx.tr("settings.iconify_licenses"), icon="\u24d8", tint="#ec4899")
         ActionButton(card.control_slot, ctx.tr("settings.open"),
                      lambda: ctx.client.catalog("licenses"), ctx.palette, ctx.fonts,
-                     ctx.scale, variant="secondary").pack()
+                     ctx.scale, variant="ghost").pack()
 
         footer = tk.Label(self.body, text=ctx.tr("settings.fonts"), bg=ctx.palette.base,
                           fg=ctx.palette.muted, font=ctx.fonts["small"], anchor="w",
@@ -51,3 +48,4 @@ class AboutPage(Page):
     def apply(self, state: dict) -> None:
         super().apply(state)
         self.version.set_hint(self.ctx.tr("settings.version", version=state.get("version", "")))
+

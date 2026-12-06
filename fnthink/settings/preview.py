@@ -9,7 +9,8 @@ from .widgets import Card
 
 class PreviewCard(Card):
     def __init__(self, master, ctx, device_page: bool):
-        super().__init__(master, ctx.palette, ctx.fonts, ctx.scale, title="", hint="")
+        super().__init__(master, ctx.palette, ctx.fonts, ctx.scale, title="", hint="",
+                         icon="\u25c9", tint="#8b5cf6")
         self.ctx = ctx
         self.device_page = device_page
         self._signature = None
@@ -17,7 +18,7 @@ class PreviewCard(Card):
         self._photo = None
         self.title = self.title_label
         self.hint = self.hint_label
-        self.image = tk.Label(self.control_slot, bg=ctx.palette.surface)
+        self.image = tk.Label(self.control_slot, bg=ctx.palette.card)
         self.image.pack()
         self.bind("<Configure>", self._wrap, add="+")
 

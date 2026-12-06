@@ -21,7 +21,7 @@ class DevicesPage(Page):
         self._signature = None
 
         self.section("settings.devices")
-        select_card = self.card(ctx.tr("settings.select_device"))
+        select_card = self.card(ctx.tr("settings.select_device"), icon="\u25c9", tint="#3b82f6")
         self.selector = self.choice([], None, self._select_device, parent=select_card.control_slot)
         self.selector.pack()
 
@@ -64,18 +64,16 @@ class DevicesPage(Page):
 
     def _build_device(self, device: dict) -> None:
         ctx = self.ctx
-        self.section("settings.device")
 
-        editor_card = self.card(ctx.tr("settings.rename"))
-        editor = tk.Frame(editor_card.control_slot, bg=ctx.palette.surface)
+        editor_card = self.card(ctx.tr("settings.rename"), icon="\u270e", tint="#8b5cf6")
+        editor = tk.Frame(editor_card.control_slot, bg=ctx.palette.card)
         editor.pack(fill="x")
-        field = tk.Frame(editor, bg=ctx.palette.base, highlightthickness=theme.px(1, ctx.scale),
-                         highlightbackground=ctx.palette.line, highlightcolor=ctx.palette.accent)
+        field = tk.Frame(editor, bg=ctx.palette.surface_hover)
         field.pack(side="left", fill="x", expand=True, padx=(0, theme.px(8, ctx.scale)))
-        entry = tk.Entry(field, bg=ctx.palette.base, fg=ctx.palette.text,
+        entry = tk.Entry(field, bg=ctx.palette.surface_hover, fg=ctx.palette.text,
                          insertbackground=ctx.palette.text, relief="flat", bd=0,
-                         font=ctx.fonts["text"], width=16)
-        entry.pack(fill="x", padx=theme.px(10, ctx.scale), pady=theme.px(7, ctx.scale))
+                         font=ctx.fonts["text"], width=16, highlightthickness=0)
+        entry.pack(fill="x", padx=theme.px(10, ctx.scale), pady=theme.px(6, ctx.scale))
         entry.insert(0, str(device.get("name", "")))
         entry.bind("<FocusIn>", lambda _event: field.configure(highlightbackground=ctx.palette.accent), add="+")
         entry.bind("<FocusOut>", lambda _event: field.configure(highlightbackground=ctx.palette.line), add="+")
@@ -86,34 +84,34 @@ class DevicesPage(Page):
         entry.bind("<Escape>", lambda _event: entry.delete(0, "end") or entry.insert(0, str(self.device.get("name", ""))))
         self.device_widgets["name"] = entry
 
-        reset_card = self.card(ctx.tr("settings.reset_name"))
+        reset_card = self.card(ctx.tr("settings.reset_name"), icon="\u21ba", tint="#22c55e")
         ActionButton(reset_card.control_slot, ctx.tr("settings.reset"),
                      lambda: self._set_device("reset_name", None), ctx.palette, ctx.fonts, ctx.scale).pack()
 
-        show_card = self.card(ctx.tr("settings.show_device"))
+        show_card = self.card(ctx.tr("settings.show_device"), icon="\u25a3", tint="#f59e0b")
         self.show_device = self.toggle(not bool(device.get("hidden")),
                                        lambda value: self._set_device("hidden", not value),
                                        parent=show_card.control_slot)
         self.show_device.pack()
 
-        pictogram_card = self.card(ctx.tr("settings.pictogram"))
+        pictogram_card = self.card(ctx.tr("settings.pictogram"), icon="\u25a6", tint="#06b6d4")
         self.pictogram = self.choice(ctx.options("pictograms"), device.get("pictogram", ""),
                                      lambda value: self._set_device("pictogram", value),
                                      parent=pictogram_card.control_slot)
         self.pictogram.pack()
 
-        self.brand_card = self.card(ctx.tr("menu.controller_logo"))
+        self.brand_card = self.card(ctx.tr("menu.controller_logo"), icon="\u2699", tint="#8b5cf6")
         self.brand = self.choice(ctx.options("brands"), device.get("brand", "default"),
                                  lambda value: self._set_device("brand", value),
                                  parent=self.brand_card.control_slot)
         self.brand.pack()
-        self.color_card = self.card(ctx.tr("controller.color"))
+        self.color_card = self.card(ctx.tr("controller.color"), icon="\u25d0", tint="#ec4899")
         self.brand_color = self.toggle(bool(device.get("brandColor")),
                                        lambda value: self._set_device("brand_color", value),
                                        parent=self.color_card.control_slot)
         self.brand_color.pack()
 
-        self.low_card = self.card(ctx.tr("menu.device_low"))
+        self.low_card = self.card(ctx.tr("menu.device_low"), icon="\u26a1", tint="#8b5cf6")
         self.low = self.choice(self._low_options(device), device.get("lowOverride"),
                                lambda value: self._set_device("low_override", value),
                                parent=self.low_card.control_slot)
@@ -125,7 +123,8 @@ class DevicesPage(Page):
         self.icon_catalog.pack(fill="x")
         self.device_widgets["catalog"] = self.icon_catalog
 
-        custom = self.card(ctx.tr("settings.custom_icon"), hint=ctx.tr("settings.import_hint"))
+        custom = self.card(ctx.tr("settings.custom_icon"), hint=ctx.tr("settings.import_hint"),
+                           icon="\u2b07", tint="#3b82f6")
         self.import_button = ActionButton(custom.control_slot, ctx.tr("settings.import_icon"),
                                           self._choose_icon, ctx.palette, ctx.fonts, ctx.scale)
         self.import_button.pack()
@@ -189,7 +188,7 @@ class DevicesPage(Page):
             bool(device.get("controller")) or device.get("pictogram") == "gamepad")
         for card in (self.brand_card, self.color_card):
             if visible and not card.winfo_manager():
-                card.pack(fill="x", pady=(0, theme.px(6, self.ctx.scale)), before=self.low_card)
+                card.pack(fill="x", before=self.low_card)
             elif not visible and card.winfo_manager():
                 card.pack_forget()
 

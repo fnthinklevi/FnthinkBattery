@@ -14,37 +14,38 @@ class GeneralPage(Page):
     def build(self) -> None:
         ctx = self.ctx
         self.section("settings.application")
-        card = self.card(ctx.tr("preferences.language"))
+        card = self.card(ctx.tr("preferences.language"), icon="\u25c9", tint="#3b82f6")
         self.language = self.choice([], self.state.get("language", "en"),
                                     lambda value: ctx.command("setGlobal", {"key": "language", "value": value}),
                                     parent=card.control_slot)
         self.language.pack()
 
-        card = self.card(ctx.tr("preferences.autostart"))
+        card = self.card(ctx.tr("preferences.autostart"), icon="\u23fb", tint="#8b5cf6")
         self.autostart = self.toggle(bool(self.state.get("autostart")),
                                      lambda value: ctx.command("setGlobal", {"key": "autostart", "value": value}),
                                      parent=card.control_slot)
         self.autostart.pack()
 
         self.section("settings.polling")
-        card = self.card(ctx.tr("preferences.interval"), hint=ctx.tr("settings.polling_hint"))
+        card = self.card(ctx.tr("preferences.interval"), hint=ctx.tr("settings.polling_hint"),
+                         icon="\u23f1", tint="#22c55e")
         self.interval = self.choice([], ctx.setting("interval", 60),
                                     lambda value: ctx.command("setGlobal", {"key": "interval", "value": value}),
                                     parent=card.control_slot)
         self.interval.pack()
 
         self.section("settings.updates")
-        card = self.card(ctx.tr("preferences.updates"))
+        card = self.card(ctx.tr("preferences.updates"), icon="\u21bb", tint="#f59e0b")
         self.update_check = self.toggle(bool(ctx.setting("update_check", True)),
                                         lambda value: ctx.command("setGlobal", {"key": "update_check", "value": value}),
                                         parent=card.control_slot)
         self.update_check.pack()
 
-        card = self.card(ctx.tr("preferences.check_now"))
+        card = self.card(ctx.tr("preferences.check_now"), icon="\u26a1", tint="#06b6d4")
         ActionButton(card.control_slot, ctx.tr("settings.check"),
                      lambda: ctx.command("checkUpdate"), ctx.palette, ctx.fonts, ctx.scale).pack()
 
-        self.update_card = self.card("")
+        self.update_card = self.card("", icon="\u2b07", tint="#ec4899")
         self.download = ActionButton(self.update_card.control_slot, ctx.tr("menu.download_update"),
                                      lambda: ctx.command("startUpdate"), ctx.palette, ctx.fonts, ctx.scale)
         self.download.pack()
@@ -67,7 +68,7 @@ class GeneralPage(Page):
         install_ok = bool(update.get("installOk"))
         if version:
             if not self.update_card.winfo_manager():
-                self.update_card.pack(fill="x", pady=(0, theme.px(6, ctx.scale)))
+                self.update_card.pack(fill="x")
             if progress is not None:
                 text = ctx.tr("menu.downloading", version=version, progress=progress)
             elif install_ok:

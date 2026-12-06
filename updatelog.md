@@ -9,15 +9,20 @@ Earlier entries, from before the FnthinkBattery naming, stay in CHANGELOG.md.
 
 ### Changed
 
-- Settings has a modern shell: a wider rail with a battery mark, icon navigation
-  and the running version; a quieter title bar; page headers with a clear type
-  hierarchy; rounded cards; consistent dropdowns and switches; and a centered,
-  readable content column instead of full-width rows.
+- Settings has a neutral desktop layout: a compact search field and app profile
+  in the rail, colourful icon navigation with a quiet selected row, a centred
+  page title with a single close button, and grouped neutral cards with coloured
+  glyphs, hairline row separators, blue switches and right-aligned values. The
+  old green settings accent is gone; controls use the same blue accent and
+  rounded corners. The rail and control density follow the window width, so the
+  same proportions hold when Settings opens large on a HiDPI display.
 - The About page is now an app card with a Windows badge, full-width support
   cards with clear actions, and a matching licenses row.
-- Navigation uses an inset selection pill, quieter hover feedback and the same
-  card edge as the content; page changes and switches animate, while dropdowns
-  are drawn in the app palette instead of the native white Windows menu.
+- Navigation filters live as you type in the search field; page changes,
+  navigation hover, switches and buttons animate, while dropdowns are drawn in
+  the app palette instead of the native white Windows menu.
+- The icon catalogue, provider expander, device naming field and preview cards
+  use the same card surface and spacing as the rest of Settings.
 - Opening Settings now closes the tray flyout and device dashboard first, so
   their always-on-top layers cannot sit over the settings window.
 - Settings follows the Windows animation preference and high-contrast mode: when

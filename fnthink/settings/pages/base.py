@@ -4,8 +4,34 @@ from __future__ import annotations
 import tkinter as tk
 
 from .. import theme
-from ..widgets import (ActionButton, Card, Expander, InfoBar, PageHeader, ScrollFrame, Section,
-                       Choice, Toggle, format_text)
+from ..widgets import (ActionButton, Card, CardGroup, Expander, InfoBar, PageHeader, ScrollFrame,
+                       Section, Choice, Toggle, format_text)
+
+PAGE_ICONS = {
+    "general": "\u2699",
+    "devices": "\u25c9",
+    "icons": "\u25a6",
+    "notifications": "\u25d4",
+    "advanced": "\u2692",
+    "about": "\u24d8",
+}
+SECTION_ICONS = {
+    "settings.application": "\u2699",
+    "settings.polling": "\u23f1",
+    "settings.updates": "\u21bb",
+    "settings.devices": "\u25c9",
+    "settings.device": "\u2699",
+    "settings.compatibility": "\u26a1",
+    "settings.iconify_title": "\u25a6",
+    "settings.battery_alerts": "\u25d4",
+    "settings.fullscreen": "\u26f6",
+    "settings.display": "\u25a6",
+    "settings.content": "\u25a3",
+    "settings.appearance": "\u25d0",
+    "settings.integrations": "\u2692",
+    "settings.providers": "\u26a1",
+}
+CARD_TINTS = ("#3b82f6", "#8b5cf6", "#22c55e", "#f59e0b", "#06b6d4", "#ec4899")
 
 
 class PageContext:
@@ -62,16 +88,21 @@ class Page:
         self.ctx = ctx
         self.state: dict = ctx.state
         self._applying = False
+        self._card_index = 0
+        self._section_icon = PAGE_ICONS.get(self.id, "\u25cf")
+        self._section_active = False
+        self._group: CardGroup | None = None
         self.frame = tk.Frame(ctx.parent, bg=ctx.palette.base)
         self.scroll = ScrollFrame(self.frame, ctx.palette, ctx.scale)
         self.scroll.pack(fill="both", expand=True)
         self.info = InfoBar(self.scroll.body, ctx.palette, ctx.fonts, ctx.scale)
         self.body = tk.Frame(self.scroll.body, bg=ctx.palette.base)
         self.body.pack(fill="x", padx=theme.px(theme.PAD, ctx.scale),
-                       pady=(theme.px(12, ctx.scale), theme.px(theme.PAD, ctx.scale)))
+                       pady=(theme.px(10, ctx.scale), theme.px(theme.PAD, ctx.scale)))
+        # The visible page title lives in the window chrome; this header is kept
+        # unmapped for the existing focus/translation plumbing and tests.
         self.header = PageHeader(self.body, ctx.palette, ctx.fonts, ctx.scale,
                                  title=ctx.tr("settings." + self.id))
-        self.header.pack(fill="x", pady=(0, theme.px(18, ctx.scale)))
         self.scroll.body.bind("<Configure>", self._center_body, add="+")
         self.build()
 
@@ -104,14 +135,36 @@ class Page:
         """Called before another page replaces this one; pages stop background work."""
 
     def section(self, key: str) -> Section:
+        self._section_icon = SECTION_ICONS.get(key, PAGE_ICONS.get(self.id, "\u25cf"))
+        self._section_active = True
+        self._group = None
         section = Section(self.body, self.ctx.tr(key), self.ctx.palette, self.ctx.fonts, self.ctx.scale)
-        section.pack(fill="x", pady=(theme.px(20, self.ctx.scale), theme.px(8, self.ctx.scale)))
+        section.pack(fill="x", pady=(theme.px(18, self.ctx.scale), theme.px(8, self.ctx.scale)))
         return section
 
-    def card(self, title: str, control=None, hint: str = "") -> Card:
-        card = Card(self.body, self.ctx.palette, self.ctx.fonts, self.ctx.scale,
-                    title=title, hint=hint)
-        card.pack(fill="x", pady=(0, theme.px(8, self.ctx.scale)))
+    def card(self, title: str, control=None, hint: str = "", icon: str = "",
+             tint: str = "") -> Card:
+        color = tint or CARD_TINTS[self._card_index % len(CARD_TINTS)]
+        self._card_index += 1
+        parent = self.body
+        radius = None
+        group = self._group
+        if self._section_active:
+            children = self.body.winfo_children()
+            if group is not None and (not children or children[-1] is not group):
+                group = None
+            if group is None:
+                group = CardGroup(self.body, self.ctx.palette, self.ctx.fonts, self.ctx.scale)
+                group.pack(fill="x", pady=(0, theme.px(2, self.ctx.scale)))
+                self._group = group
+            parent, radius = group.inner, 0
+        card = Card(parent, self.ctx.palette, self.ctx.fonts, self.ctx.scale,
+                    title=title, hint=hint, icon=icon or self._section_icon, tint=color,
+                    radius=radius)
+        if group is not None:
+            group.add(card)
+        else:
+            card.pack(fill="x", pady=(0, theme.px(2, self.ctx.scale)))
         if control is not None:
             widget = control(card.control_slot) if callable(control) else control
             if widget is not None and widget.master is card.control_slot:

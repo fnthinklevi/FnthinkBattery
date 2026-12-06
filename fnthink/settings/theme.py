@@ -21,6 +21,7 @@ class Palette:
     """Opaque colours; windows drawn by tkinter cannot blend with the desktop."""
     base: str
     surface: str
+    card: str
     surface_hover: str
     surface_pressed: str
     text: str
@@ -36,52 +37,54 @@ class Palette:
 
 
 DARK = Palette(
-    base="#0f1115",
-    surface="#171a21",
-    surface_hover="#1f2430",
-    surface_pressed="#272d3a",
-    text="#f4f6fb",
-    muted="#9aa4b5",
-    line="#2a303c",
-    accent="#4cc2ff",
-    accent_hover="#70d0ff",
-    on_accent="#001018",
-    link="#79dcff",
-    selected="#202633",
-    danger="#ff8b9a",
+    base="#161616",
+    surface="#1d1d1d",
+    card="#242424",
+    surface_hover="#2a2a2a",
+    surface_pressed="#333333",
+    text="#f4f4f4",
+    muted="#a0a0a0",
+    line="#333333",
+    accent="#3b82f6",
+    accent_hover="#5b9dff",
+    on_accent="#ffffff",
+    link="#6aa9ff",
+    selected="#2e2e2e",
+    danger="#ef4444",
 )
 
 LIGHT = Palette(
-    base="#f5f7fb",
-    surface="#ffffff",
-    surface_hover="#f1f4f9",
-    surface_pressed="#e7ecf4",
-    text="#151922",
-    muted="#687386",
-    line="#e1e6ef",
-    accent="#0067c0",
-    accent_hover="#1a7bd1",
+    base="#f7f7f7",
+    surface="#eeeeee",
+    card="#ffffff",
+    surface_hover="#e7e7e7",
+    surface_pressed="#dddddd",
+    text="#171717",
+    muted="#6b6b6b",
+    line="#e3e3e3",
+    accent="#1677ff",
+    accent_hover="#3b8dff",
     on_accent="#ffffff",
-    link="#0067c0",
-    selected="#eaf1fb",
-    danger="#c42b1c",
+    link="#1677ff",
+    selected="#e4e4e4",
+    danger="#d92d20",
     light=True,
 )
 
 # Metrics at 100 %; the window multiplies them by the monitor scale.
-PAD = 32
-RAIL_WIDTH = 248
+PAD = 28
+RAIL_WIDTH = 200
 RAIL_COLLAPSED = 56
-TITLE_H = 52
-CONTENT_MAX = 960
-CARD_RADIUS = 12
+TITLE_H = 48
+CONTENT_MAX = 800
+CARD_RADIUS = 8
 ROW_H = 48
-FONT_DISPLAY = 30
-FONT_TITLE = 26
-FONT_HEAD = 15
-FONT_TEXT = 13
-FONT_LABEL = 11
-FONT_SMALL = 11
+FONT_DISPLAY = 26
+FONT_TITLE = 16
+FONT_HEAD = 13
+FONT_TEXT = 12
+FONT_LABEL = 10
+FONT_SMALL = 10
 
 
 def _hex(rgb) -> str:
@@ -151,7 +154,7 @@ def high_contrast_palette() -> Palette | None:
     shadow = _system_colour(16)
     gray = _system_colour(17)
     return Palette(
-        base=base, surface=base, surface_hover=face, surface_pressed=shadow,
+        base=base, surface=base, card=face, surface_hover=face, surface_pressed=shadow,
         text=text, muted=gray, line=shadow, accent=highlight, accent_hover=highlight,
         on_accent=highlight_text, link=highlight, selected=face, danger=highlight_text,
         light=_luminance_hex(base) > 0.5,
@@ -183,13 +186,18 @@ def _luminance_hex(colour: str) -> float:
 
 
 def palette(light: bool, accent: tuple[int, int, int] | None = None) -> Palette:
-    """The base palette, with links and accents following the user's colour."""
+    """The base palette.
+
+    Settings keeps its own blue brand accent instead of following the Windows
+    accent: the blue is part of the neutral shell, and a green or red system
+    accent would make the same rows read as warnings or success states.
+    """
     forced = high_contrast_palette()
     if forced is not None:
         return forced
     chosen = LIGHT if light else DARK
     if accent is None:
-        accent = windows_accent()
+        return chosen
     if light:
         button_rgb = _shade(accent, 0.2)
         link = button_rgb
