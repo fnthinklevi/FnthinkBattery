@@ -467,7 +467,7 @@ class DeviceDashboard:
     def _interval_label(self) -> str:
         intervals = (15, 30, 60, 120, 300)
         try:
-            seconds = int(self.app.cfg.get("interval", 60))
+            seconds = int(self.app.cfg.get("interval", 300))
             index = intervals.index(seconds)
         except Exception:
             return self.app.tr("interval.4")

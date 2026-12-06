@@ -47,7 +47,7 @@ class SettingsControllerTests(HideRenameTestCase):
             controller.context["autostart_enabled"] = hb.autostart_enabled
             before = controller.snapshot()
             before["cfg"]["interval"] = 999
-            self.assertEqual(app.cfg["interval"], 60)
+            self.assertEqual(app.cfg["interval"], 300)
             controller.set_device(key, "hidden", True)
             hidden = controller.snapshot()["devices"][0]
         self.assertTrue(hidden["hidden"])

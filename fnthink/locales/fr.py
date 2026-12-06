@@ -303,7 +303,7 @@ MESSAGES = {
     "settings.fallback": "Afficher le pictogramme si le pourcentage est indisponible",
     "settings.preview": "Aperçu de la zone de notification - 500% (80 x 80 pixels)",
     "settings.preview_empty": "L’aperçu utilise l’état actuel de l’appareil",
-    "settings.polling_hint": "Intervalle de lecture normal. Les appareils peuvent avoir leurs propres limites d’actualisation.",
+    "settings.polling_hint": "Des intervalles plus longs réduisent les lectures de l’appareil. La valeur par défaut est de 5 minutes ; les appareils peuvent avoir leurs propres limites d’actualisation.",
     "settings.estimate_hint": "Affiché dans l’infobulle lorsqu’un historique de batterie suffisant est disponible.",
     "settings.low_hint": "Utilisé pour les appareils sans seuil d’alerte propre.",
     "settings.sound_hint": "Répété toutes les 5 minutes lorsque la batterie est faible, même avec des applications en plein écran.",

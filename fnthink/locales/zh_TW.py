@@ -306,7 +306,7 @@ MESSAGES = {
     "settings.fallback": "無法取得百分比時顯示象形圖示",
     "settings.preview": "系統匣預覽 - 500%（80 x 80 像素）",
     "settings.preview_empty": "預覽使用裝置的目前狀態",
-    "settings.polling_hint": "一般輪詢間隔。裝置可能有各自的更新頻率限制。",
+    "settings.polling_hint": "間隔越長，讀取裝置的次數越少。預設 5 分鐘；裝置可能有各自的更新頻率限制。",
     "settings.estimate_hint": "累積足夠的電量歷史後，會在工具提示中顯示。",
     "settings.low_hint": "用於未個別設定提醒門檻的裝置。",
     "settings.sound_hint": "電量低時每5分鐘重複一次，全螢幕應用程式執行期間也會提醒。",

@@ -19,6 +19,26 @@ import _sandbox  # noqa: E402
 from test_hide_rename import hb, make_app  # noqa: E402
 
 
+class PollingMigrationTests(unittest.TestCase):
+    def test_default_is_five_minutes(self):
+        self.assertEqual(hb.DEFAULTS["interval"], 300)
+
+    def test_old_default_moves_to_five_minutes_once(self):
+        cfg = {"interval": 60}
+        self.assertTrue(hb.migrate_legacy_poll_interval(cfg))
+        self.assertEqual(cfg["interval"], 300)
+        self.assertTrue(cfg[hb.POLLING_MIGRATION_KEY])
+        cfg["interval"] = 60                  # a later deliberate choice is kept
+        self.assertFalse(hb.migrate_legacy_poll_interval(cfg))
+        self.assertEqual(cfg["interval"], 60)
+
+    def test_other_existing_intervals_are_kept(self):
+        cfg = {"interval": 30}
+        self.assertTrue(hb.migrate_legacy_poll_interval(cfg))
+        self.assertEqual(cfg["interval"], 30)
+        self.assertTrue(cfg[hb.POLLING_MIGRATION_KEY])
+
+
 class ValidSettingTests(unittest.TestCase):
     def test_every_default_is_valid(self):
         for key, value in hb.DEFAULTS.items():

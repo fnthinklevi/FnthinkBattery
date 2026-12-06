@@ -1224,8 +1224,8 @@ report.
 
 The request and response format was verified on physical VERSA PRO WIRELESS
 and STRIKE PRO WIRELESS receivers using HidSharp 2.6.4. FnthinkBattery polls
-these devices on each poll (60 seconds by default) and maintains separate status
-entries for the mouse and keyboard.
+these devices on each configured poll (five minutes by default) and maintains
+separate status entries for the mouse and keyboard.
 
 ### MOONDROP GM01 Pro
 

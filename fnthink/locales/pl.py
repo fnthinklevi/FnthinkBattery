@@ -274,7 +274,7 @@ MESSAGES = {
     "settings.fallback": "Pokaż ikonę, gdy procent jest niedostępny",
     "settings.preview": "Podgląd zasobnika - 500% (80 x 80 pikseli)",
     "settings.preview_empty": "Podgląd używa bieżącego stanu urządzenia",
-    "settings.polling_hint": "Zwykła częstotliwość odpytywania. Niektóre urządzenia mogą mieć własne limity odświeżania.",
+    "settings.polling_hint": "Dłuższe odstępy oznaczają mniej odczytów urządzenia. Domyślnie 5 minut; urządzenia mogą mieć własne limity odświeżania.",
     "settings.estimate_hint": "Pokazywany w dymku po zebraniu wystarczającej historii baterii.",
     "settings.low_hint": "Używane przez urządzenia bez własnego progu alertu.",
     "settings.sound_hint": "Powtarzaj co 5 minut przy niskim poziomie, także w aplikacjach pełnoekranowych.",

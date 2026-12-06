@@ -301,7 +301,7 @@ MESSAGES = {
     "settings.fallback": "Show pictogram when percentage is unavailable",
     "settings.preview": "Tray preview - 500% (80 x 80 pixels)",
     "settings.preview_empty": "Preview uses the current device state",
-    "settings.polling_hint": "Normal polling interval. Devices may have their own refresh limits.",
+    "settings.polling_hint": "Longer intervals mean fewer reads of the device. The default is 5 minutes; devices may have their own refresh limits.",
     "settings.estimate_hint": "Shown in the tooltip after enough battery history is available.",
     "settings.low_hint": "Used by devices without their own alert threshold.",
     "settings.sound_hint": "Repeats every 5 minutes while low, including full-screen apps.",

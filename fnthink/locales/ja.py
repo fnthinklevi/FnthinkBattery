@@ -306,7 +306,7 @@ MESSAGES = {
     "settings.fallback": "パーセントを取得できない場合はピクトグラムを表示",
     "settings.preview": "トレイのプレビュー - 500%（80 x 80 ピクセル）",
     "settings.preview_empty": "プレビューには現在のデバイスの状態が反映されます",
-    "settings.polling_hint": "通常の読み取り間隔です。デバイスごとに更新頻度が制限される場合があります。",
+    "settings.polling_hint": "間隔を長くするとデバイスの読み取り回数が減ります。既定値は5分です。デバイスごとに更新頻度が制限される場合があります。",
     "settings.estimate_hint": "十分なバッテリー履歴が蓄積されるとツールチップに表示されます。",
     "settings.low_hint": "独自の通知しきい値がないデバイスに適用されます。",
     "settings.sound_hint": "残量が少ない間は、全画面アプリの使用中も5分ごとに繰り返します。",

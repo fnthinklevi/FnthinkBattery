@@ -140,8 +140,9 @@ or reverse scroll cancels the gesture. Content stretches slightly and springs
 back, while the ring fades, slides and scales through native Composition animations.
 
 - **General**: language, **Start with Windows**, the normal polling interval
-  (15 seconds to 5 minutes), update preferences and manual update checks.
-  Existing custom intervals are preserved. **Exit FnthinkBattery** stays fixed at
+  (15 seconds to 5 minutes, five minutes by default), update preferences and
+  manual update checks. Longer intervals read devices less often. Existing
+  custom intervals are preserved. **Exit FnthinkBattery** stays fixed at
   the bottom of this page while its settings scroll.
 - **Devices**: select a device, rename it or reset its name, show or hide its
   tray icon, choose its pictogram and controller logo, and set its own low-battery

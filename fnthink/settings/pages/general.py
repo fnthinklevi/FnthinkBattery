@@ -42,7 +42,7 @@ class GeneralPage(Page):
         self.section("settings.polling")
         card = self.card(ctx.tr("preferences.interval"), hint=ctx.tr("settings.polling_hint"),
                          icon="\u23f1", tint="#22c55e")
-        self.interval = self.choice([], ctx.setting("interval", 60),
+        self.interval = self.choice([], ctx.setting("interval", 300),
                                     lambda value: ctx.command("setGlobal", {"key": "interval", "value": value}),
                                     parent=card.control_slot)
         self.interval.pack()
@@ -73,7 +73,7 @@ class GeneralPage(Page):
         self.language.set_options(ctx.options("languages"), state.get("language", "en"))
         self.autostart.set(bool(state.get("autostart")))
         self.ui_scale.set_value(ctx.window.ui_scale_mode)
-        self.interval.set_options(ctx.options("intervals"), ctx.setting("interval", 60))
+        self.interval.set_options(ctx.options("intervals"), ctx.setting("interval", 300))
         self.update_check.set(bool(ctx.setting("update_check", True)))
 
         update = state.get("update") or {}

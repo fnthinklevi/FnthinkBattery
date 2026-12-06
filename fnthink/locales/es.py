@@ -317,7 +317,7 @@ MESSAGES = {
     "settings.fallback": "Mostrar el pictograma cuando el porcentaje no esté disponible",
     "settings.preview": "Vista previa de la bandeja - 500% (80 x 80 píxeles)",
     "settings.preview_empty": "La vista previa usa el estado actual del dispositivo",
-    "settings.polling_hint": "Intervalo normal de consulta. Los dispositivos pueden tener sus propios límites de actualización.",
+    "settings.polling_hint": "Los intervalos más largos leen el dispositivo con menos frecuencia. El valor predeterminado es 5 minutos; los dispositivos pueden tener sus propios límites de actualización.",
     "settings.estimate_hint": "Se muestra en la descripción emergente cuando hay suficiente historial de batería.",
     "settings.low_hint": "Se usa en dispositivos sin un umbral de alerta propio.",
     "settings.sound_hint": "Se repite cada 5 minutos mientras la batería esté baja, incluso con aplicaciones a pantalla completa.",

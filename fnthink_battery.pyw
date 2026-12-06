@@ -231,7 +231,7 @@ HEADSET_WORDS = ("blackshark", "kraken", "barracuda", "nari", "thresher", "heads
 
 DEFAULTS = {
     "language": "en",   # initial Windows UI detection happens only in App(), never in --probe
-    "interval": 60,      # seconds between polls
+    "interval": 300,     # seconds between polls: five minutes is gentler on devices
     "low": 20,           # low battery notification threshold, %
     "full_alert": True,  # notification when a charging device reaches 100 %
     "low_sound": False,  # also play a Windows sound with the low battery alert (#66)
@@ -453,6 +453,24 @@ def load_config(*, initialize_language: bool = False) -> dict:
         cfg["language"] = i18n.detect_language()
         save_config(cfg)                          # remember it before the first tray icon
     return cfg
+
+
+POLLING_MIGRATION_KEY = "polling_5min_migrated"
+
+
+def migrate_legacy_poll_interval(cfg: dict) -> bool:
+    """Move profiles still on the old one-minute default to five minutes once.
+
+    Older releases wrote the then-default 60 s into every config on first save,
+    so changing DEFAULTS alone would leave existing installations polling every
+    minute. The marker keeps a later deliberate 60 s choice intact.
+    """
+    if cfg.get(POLLING_MIGRATION_KEY) is True:
+        return False
+    if cfg.get("interval") == 60:
+        cfg["interval"] = DEFAULTS["interval"]
+    cfg[POLLING_MIGRATION_KEY] = True
+    return True
 
 
 def save_config(cfg: dict) -> bool:
@@ -1718,6 +1736,8 @@ class App:
     def __init__(self):
         self.config_existed = os.path.exists(CONFIG_PATH)   # before language initialization
         self.cfg = load_config(initialize_language=True)
+        if migrate_legacy_poll_interval(self.cfg):
+            save_config(self.cfg)
         self.light_taskbar = False
         self.theme_evt = threading.Event()   # "re-check the icon colour now"
         self.win_events: Optional[winevents.WindowEventWatcher] = None

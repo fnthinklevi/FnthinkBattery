@@ -20,6 +20,10 @@ Earlier entries, from before the FnthinkBattery naming, stay in CHANGELOG.md.
   resolution and Windows DPI scale once instead of deriving density from the
   already scaled window width, and the window only grows when a larger step
   would otherwise clip the rail or a row.
+- Battery reads now default to every five minutes instead of every minute, and
+  stay selectable from 15 seconds to 5 minutes. Longer intervals mean fewer HID
+  queries and less chance of disturbing a device. Profiles still on the old
+  one-minute default move once; a later explicit choice is kept.
 - The About page is now an app card with a Windows badge, full-width support
   cards with clear actions, and a matching licenses row.
 - Navigation filters live as you type in the search field; page changes,

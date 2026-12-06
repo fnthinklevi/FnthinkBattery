@@ -301,7 +301,7 @@ MESSAGES = {
     "settings.fallback": "Mostrar pictograma quando a porcentagem estiver indisponível",
     "settings.preview": "Prévia da bandeja - 500% (80 x 80 pixels)",
     "settings.preview_empty": "A prévia usa o estado atual do dispositivo",
-    "settings.polling_hint": "Intervalo normal de verificação. Os dispositivos podem ter seus próprios limites de atualização.",
+    "settings.polling_hint": "Intervalos mais longos reduzem as leituras do dispositivo. O padrão é 5 minutos; os dispositivos podem ter seus próprios limites de atualização.",
     "settings.estimate_hint": "Exibido na dica ao passar o mouse após haver histórico suficiente de bateria.",
     "settings.low_hint": "Usado por dispositivos sem seu próprio limite de alerta.",
     "settings.sound_hint": "Repete a cada 5 minutos enquanto estiver fraca, inclusive em aplicativos em tela cheia.",

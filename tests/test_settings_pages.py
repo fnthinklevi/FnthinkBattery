@@ -18,7 +18,7 @@ def make_state(**overrides):
         "type": "state", "protocol": 1, "revision": 1, "version": "1.0.1", "language": "en",
         "dataDir": "C:/data", "statusPath": "C:/data/battery.json", "selectedDeviceKey": "k1",
         "labels": LABELS,
-        "settings": {"interval": 60, "low": 20, "display_mode": "tray", "group_icons": True,
+        "settings": {"interval": 300, "low": 20, "display_mode": "tray", "group_icons": True,
                      "percent_in_icon": False, "badges": True, "filled_icons": False,
                      "animation": True, "time_left": True, "ring_style": "thin",
                      "icon_theme": "auto", "update_check": True, "full_alert": True,
@@ -35,7 +35,9 @@ def make_state(**overrides):
         "providers": [{"name": "xbox", "label": "Xbox", "enabled": False}],
         "options": {
             "languages": [{"value": "en", "label": "English"}, {"value": "zh_CN", "label": "中文"}],
-            "intervals": [{"value": 30, "label": "30 s"}, {"value": 60, "label": "1 min"}],
+            "intervals": [{"value": 15, "label": "15 s"}, {"value": 30, "label": "30 s"},
+                          {"value": 60, "label": "1 min"}, {"value": 120, "label": "2 min"},
+                          {"value": 300, "label": "5 min"}],
             "thresholds": [{"value": 0, "label": "Off"}, {"value": 10, "label": "10%"}],
             "pictograms": [{"value": "", "label": "Auto"}, {"value": "mouse", "label": "Mouse"}],
             "brands": [{"value": "default", "label": "Default"}, {"value": "xbox", "label": "Xbox"}],
@@ -126,7 +128,7 @@ class PageTests(unittest.TestCase):
         page = self.page("general")
         page.language._picked(1)
         page.autostart._clicked()
-        page.interval._picked(0)
+        page.interval._picked(1)
         page.update_check._clicked()
         self.assertIn(("setGlobal", {"key": "language", "value": "zh_CN"}), self.client.commands)
         self.assertIn(("setGlobal", {"key": "autostart", "value": False}), self.client.commands)

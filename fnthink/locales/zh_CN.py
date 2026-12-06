@@ -306,7 +306,7 @@ MESSAGES = {
     "settings.fallback": "无法获取百分比时显示象形图标",
     "settings.preview": "托盘预览 - 500%（80 x 80 像素）",
     "settings.preview_empty": "预览使用设备的当前状态",
-    "settings.polling_hint": "常规轮询间隔。设备可能有各自的刷新频率限制。",
+    "settings.polling_hint": "间隔越长，读取设备的次数越少。默认 5 分钟；设备可能有各自的刷新频率限制。",
     "settings.estimate_hint": "积累足够的电量历史后，将在工具提示中显示。",
     "settings.low_hint": "用于未单独设置提醒阈值的设备。",
     "settings.sound_hint": "电量低时每5分钟重复一次，全屏应用运行期间也会提醒。",
