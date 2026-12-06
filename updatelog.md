@@ -5,6 +5,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project follows [Semantic Versioning](https://semver.org/).
 Earlier entries, from before the FnthinkBattery naming, stay in CHANGELOG.md.
 
+## [Unreleased]
+
+### Fixed
+
+- Rapidly clicking Settings navigation no longer leaves two pages stacked or
+  shows the previous page under the newly selected tab. An interrupted slide is
+  now settled before the next page opens, and bursts of clicks switch without
+  replaying a partial animation.
+- The Settings close button hides the window before saving and tearing down the
+  Tk widget tree, so a fully built window no longer appears to hang for a second
+  or two after the click.
+
 ## [1.2.0] - 2026-12-06
 
 ### Changed

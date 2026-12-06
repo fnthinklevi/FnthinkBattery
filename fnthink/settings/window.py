@@ -8,6 +8,7 @@ The window is frameless and owns its own move, resize and maximise behaviour;
 """
 from __future__ import annotations
 
+import time
 import tkinter as tk
 from tkinter import font as tkfont
 
@@ -32,6 +33,7 @@ PAGE_CLASSES = {
     "about": AboutPage,
 }
 RESIZE_BORDER = 6
+RAPID_PAGE_SECONDS = 0.20
 NAV_GLYPHS = {
     "general": "\u2699",
     "devices": "\u25c9",
@@ -206,6 +208,8 @@ class SettingsWindow:
         self.pages: dict[str, object] = {}
         self._rail_buttons: dict[str, NavItem] = {}
         self._transition_job = None
+        self._transition_pair = None
+        self._last_page_at = 0.0
         self._rail_px = theme.px(theme.RAIL_WIDTH, 1.0)
 
         root.withdraw()
@@ -243,7 +247,7 @@ class SettingsWindow:
         if event.widget is self.root and getattr(self, "_fade_cancel", None) is not None:
             self._fade_cancel()
         if event.widget is self.root:
-            self._cancel_transition()
+            self._cancel_transition(settle=False)
 
     # ---------------- interface scale
 
@@ -674,11 +678,14 @@ class SettingsWindow:
             page = "general"
         if page not in self.pages:
             self.pages[page] = PAGE_CLASSES[page](PageContext(self, self.content))
+        # Settle an interrupted slide onto its target first. Without this, a
+        # quick second click leaves the old page lifted and the target offset,
+        # which is exactly how a page can remain visible under another tab.
+        self._cancel_transition()
         previous = self.pages.get(self._current_page)
         target = self.pages[page]
         if previous is not None and self._current_page != page:
             previous.on_hide()
-        self._cancel_transition()
         # Apply the new state before the page becomes visible; a late apply can
         # otherwise resize or repack a row during the first animation frame.
         if self.model:
@@ -697,12 +704,16 @@ class SettingsWindow:
             previous.frame.lift()
         if self.root.winfo_viewable():
             self.root.update_idletasks()
-        if (previous is not None and previous is not target and notify
-                and theme.animations_enabled() and self.root.winfo_viewable()):
+        now = time.monotonic()
+        animate = (previous is not None and previous is not target and notify
+                   and theme.animations_enabled() and self.root.winfo_viewable()
+                   and now - self._last_page_at >= RAPID_PAGE_SECONDS)
+        self._last_page_at = now
+        if animate:
             self._slide_page(previous, target)
+        elif previous is not None and previous is not target:
+            self._finish_transition(previous, target)
         else:
-            if previous is not None and previous is not target:
-                previous.frame.place_forget()
             target.frame.place(x=0, y=0, relwidth=1, relheight=1)
         self._paint_nav(page)
         self.page_title_label.configure(text=self.text("settings." + page, page.title()))
@@ -710,13 +721,16 @@ class SettingsWindow:
         if notify:
             self.on_page(page)
 
-    def _cancel_transition(self) -> None:
+    def _cancel_transition(self, *, settle: bool = True) -> None:
         if self._transition_job is not None:
             try:
                 self.root.after_cancel(self._transition_job)
             except tk.TclError:
                 pass
             self._transition_job = None
+        pair, self._transition_pair = self._transition_pair, None
+        if settle and pair is not None:
+            self._finish_transition(*pair)
 
     def _slide_page(self, previous, target) -> None:
         """A short horizontal settle when moving between pages.
@@ -729,16 +743,22 @@ class SettingsWindow:
         previous.frame.place(x=0, y=0, relwidth=1, relheight=1)
         target.frame.lift()
         steps = 9
+        pair = (previous, target)
+        self._transition_pair = pair
 
         def step(number: int) -> None:
+            if self._transition_pair is not pair:
+                return
             self._transition_job = None
             if not target.frame.winfo_exists() or not previous.frame.winfo_exists():
+                self._transition_pair = None
                 return
             eased = 1 - (1 - number / steps) ** 3
             try:
                 target.frame.place_configure(x=int(offset * (1 - eased)))
                 previous.frame.place_configure(x=int(-offset * 0.22 * eased))
             except tk.TclError:
+                self._transition_pair = None
                 return
             if number < steps:
                 self._transition_job = self.root.after(15, step, number + 1)
@@ -749,6 +769,7 @@ class SettingsWindow:
 
     def _finish_transition(self, previous, target) -> None:
         self._transition_job = None
+        self._transition_pair = None
         try:
             previous.frame.place_forget()
         except tk.TclError:
@@ -871,5 +892,23 @@ class SettingsWindow:
         )
 
     def close(self) -> None:
-        self.on_close(self.snapshot())
-        self.root.destroy()
+        if getattr(self, "_closing", False):
+            return
+        self._closing = True
+        snapshot = self.snapshot()
+        # The close click must feel instantaneous.  Withdraw before saving and
+        # tearing down the Tk widget tree: on a large, fully built settings
+        # window destroy() alone can keep the frame on screen for over a
+        # second, even though the command is already handled.
+        try:
+            self.root.withdraw()
+            self.root.update_idletasks()
+        except tk.TclError:
+            pass
+        try:
+            self.on_close(snapshot)
+        finally:
+            try:
+                self.root.destroy()
+            except tk.TclError:
+                pass

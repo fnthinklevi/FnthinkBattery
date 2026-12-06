@@ -1,4 +1,5 @@
 import io
+import time
 import tkinter as tk
 import unittest
 from unittest.mock import patch
@@ -271,6 +272,33 @@ class PageTests(unittest.TestCase):
         self.window.show_error("nope")
         self.assertTrue(page.info.winfo_manager())
         self.assertIn("nope", page.info.label.cget("text"))
+
+    def test_rapid_navigation_leaves_only_the_last_page_visible(self):
+        # Reproduce a burst of real clicks: every call may interrupt the
+        # previous slide, so each one must settle the old pair before starting.
+        for index in range(24):
+            self.window.show_page(("devices", "icons", "general", "advanced")[index % 4])
+            self.root.update()
+        for _ in range(30):
+            self.root.update()
+            time.sleep(0.01)
+        self.assertEqual(self.window._current_page, "advanced")
+        self.assertEqual(self.window.page_title_label.cget("text"),
+                         self.window.text("settings.advanced"))
+        mapped = [name for name, page in self.window.pages.items()
+                  if page.frame.winfo_ismapped()]
+        self.assertEqual(mapped, ["advanced"])
+        self.assertEqual(self.window.pages["advanced"].frame.winfo_x(), 0)
+
+    def test_close_hides_the_window_before_saving(self):
+        seen = []
+
+        def on_close(snapshot):
+            seen.append((self.root.state(), self.root.winfo_viewable(), snapshot.page))
+
+        self.window.on_close = on_close
+        self.window.close()
+        self.assertEqual(seen, [("withdrawn", 0, "general")])
 
 
 if __name__ == "__main__":
