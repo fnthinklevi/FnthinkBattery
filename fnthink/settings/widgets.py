@@ -30,31 +30,96 @@ def _luminance(colour: str) -> float:
 
 
 class Card(tk.Frame):
-    """A titled surface with an optional hint and one control on the right."""
+    """A rounded surface with an optional title, hint and right-hand control.
+
+    Tk has no rounded frame. A square surface sits inside this frame and four
+    tiny canvases paint the page colour back over its corners, so the card
+    reads as rounded while every child stays a real widget with its own HWND.
+    """
 
     def __init__(self, master, palette: theme.Palette, fonts, scale: float = 1.0,
-                 title: str = "", hint: str = "", control: tk.Widget | None = None):
-        super().__init__(master, bg=palette.surface)
+                 title: str = "", hint: str = "", control: tk.Widget | None = None,
+                 radius: int | None = None):
+        super().__init__(master, bg=palette.base)
         self.palette = palette
         self.scale = scale
-        pad = theme.px(16, scale)
-        self.columnconfigure(0, weight=1)
+        self._radius = theme.px(radius if radius is not None else theme.CARD_RADIUS, scale)
+        self.inner = tk.Frame(self, bg=palette.surface)
+        self.inner.pack(fill="both", expand=True)
+        self.inner.columnconfigure(0, weight=1)
+        self.inner.rowconfigure(0, weight=1)
+        pad = theme.px(18, scale)
 
-        text = tk.Frame(self, bg=palette.surface)
-        text.grid(row=0, column=0, sticky="w", padx=(pad, theme.px(12, scale)), pady=pad)
+        text = tk.Frame(self.inner, bg=palette.surface)
+        text.grid(row=0, column=0, sticky="nw", padx=(pad, theme.px(16, scale)), pady=pad)
         self.title_label = tk.Label(text, text=title, bg=palette.surface, fg=palette.text,
-                                    font=fonts["text"], anchor="w", justify="left")
+                                    font=fonts["head"], anchor="w", justify="left")
         self.title_label.pack(anchor="w")
         self.hint_label = tk.Label(text, text=hint, bg=palette.surface, fg=palette.muted,
                                    font=fonts["small"], anchor="w", justify="left",
-                                   wraplength=theme.px(460, scale))
+                                   wraplength=theme.px(500, scale))
         if hint:
-            self.hint_label.pack(anchor="w", pady=(theme.px(3, scale), 0))
+            self.hint_label.pack(anchor="w", pady=(theme.px(4, scale), 0))
 
-        self.control_slot = tk.Frame(self, bg=palette.surface)
+        self.control_slot = tk.Frame(self.inner, bg=palette.surface)
         self.control_slot.grid(row=0, column=1, sticky="e", padx=(0, pad), pady=pad)
         if control is not None:
             control.pack()
+
+        self._corners = {}
+        for corner in ("nw", "ne", "sw", "se"):
+            canvas = tk.Canvas(self, width=self._radius, height=self._radius,
+                               bg=palette.base, highlightthickness=0, bd=0)
+            canvas.place(x=0, y=0, width=self._radius, height=self._radius)
+            self._corners[corner] = canvas
+            self._paint_corner(canvas, corner)
+            tk.Misc.lift(canvas)
+        self.bind("<Configure>", self._place_corners, add="+")
+        self.bind("<Configure>", self._wrap_hint, add="+")
+        self._corner_job = self.after_idle(self._place_corners)
+        self.bind("<Destroy>", self._cancel_corner_job, add="+")
+
+    def _wrap_hint(self, _event=None) -> None:
+        width = self.inner.winfo_width() - theme.px(36, self.scale)
+        control = self.control_slot.winfo_width()
+        available = max(theme.px(180, self.scale), width - control)
+        self.hint_label.configure(wraplength=available)
+
+    def _cancel_corner_job(self, _event=None) -> None:
+        job = getattr(self, "_corner_job", None)
+        if job is not None:
+            try:
+                self.after_cancel(job)
+            except tk.TclError:
+                pass
+            self._corner_job = None
+
+    def _paint_corner(self, canvas: tk.Canvas, corner: str) -> None:
+        radius = self._radius
+        canvas.delete("all")
+        boxes = {
+            "nw": (0, 0, radius * 2, radius * 2),
+            "ne": (-radius, 0, radius, radius * 2),
+            "sw": (0, -radius, radius * 2, radius),
+            "se": (-radius, -radius, radius, radius),
+        }
+        canvas.create_oval(*boxes[corner], fill=self.palette.surface,
+                           outline=self.palette.line, width=1)
+
+    def _place_corners(self, _event=None) -> None:
+        if not self.winfo_exists():
+            self._corner_job = None
+            return
+        self._corner_job = None
+        width, height = self.winfo_width(), self.winfo_height()
+        radius = self._radius
+        positions = {
+            "nw": (0, 0), "ne": (width - radius, 0),
+            "sw": (0, height - radius), "se": (width - radius, height - radius),
+        }
+        for corner, (x, y) in positions.items():
+            self._corners[corner].place(x=x, y=y, width=radius, height=radius)
+            tk.Misc.lift(self._corners[corner])
 
     def set_title(self, text: str) -> None:
         self.title_label.configure(text=text)
@@ -62,30 +127,73 @@ class Card(tk.Frame):
     def set_hint(self, text: str) -> None:
         self.hint_label.configure(text=text)
         if text and not self.hint_label.winfo_manager():
-            self.hint_label.pack(anchor="w", pady=(theme.px(3, self.scale), 0))
+            self.hint_label.pack(anchor="w", pady=(theme.px(4, self.scale), 0))
         elif not text and self.hint_label.winfo_manager():
             self.hint_label.pack_forget()
 
 
+class PageHeader(tk.Frame):
+    """The large page title and a quiet brand eyebrow above the content."""
+
+    def __init__(self, master, palette: theme.Palette, fonts, scale: float = 1.0,
+                 title: str = "", eyebrow: str = "FNTHINKBATTERY"):
+        super().__init__(master, bg=palette.base)
+        self.palette = palette
+        self.scale = scale
+        self.eyebrow_label = tk.Label(self, text=eyebrow, bg=palette.base, fg=palette.accent,
+                                      font=fonts["eyebrow"], anchor="w")
+        self.eyebrow_label.pack(anchor="w")
+        self.title_label = tk.Label(self, text=title, bg=palette.base, fg=palette.text,
+                                    font=fonts["display"], anchor="w", justify="left")
+        self.title_label.pack(anchor="w", pady=(theme.px(4, scale), 0))
+        self.accent = tk.Frame(self, bg=palette.accent, height=theme.px(2, scale))
+        self.accent.pack(anchor="w", fill="x", pady=(theme.px(12, scale), 0))
+
+    def set_title(self, text: str) -> None:
+        self.title_label.configure(text=text)
+
+
 class Section(tk.Label):
     def __init__(self, master, text: str, palette: theme.Palette, fonts, scale: float = 1.0):
-        super().__init__(master, text=text, bg=palette.base, fg=palette.muted,
-                         font=fonts["label"], anchor="w")
+        super().__init__(master, text=text.upper() if text.isascii() else text,
+                         bg=palette.base, fg=palette.accent, font=fonts["label"], anchor="w")
         self.configure(pady=theme.px(2, scale))
 
 
 class ActionButton(tk.Button):
-    def __init__(self, master, text: str, command, palette: theme.Palette, fonts, scale: float = 1.0):
-        super().__init__(master, text=text, command=command, bg=palette.surface_hover,
-                         fg=palette.text, activebackground=palette.surface_pressed,
-                         activeforeground=palette.text, disabledforeground=palette.muted,
-                         relief="flat", bd=0, padx=theme.px(14, scale), pady=theme.px(6, scale),
+    def __init__(self, master, text: str, command, palette: theme.Palette, fonts,
+                 scale: float = 1.0, variant: str = "secondary"):
+        self.variant = variant
+        if variant == "primary":
+            background, foreground = palette.accent, palette.on_accent
+            hover, pressed = palette.accent_hover, palette.accent_hover
+        elif variant == "ghost":
+            background, foreground = palette.surface, palette.accent
+            hover, pressed = palette.surface_hover, palette.surface_pressed
+        else:
+            background, foreground = palette.surface_hover, palette.text
+            hover, pressed = palette.surface_pressed, palette.surface_pressed
+        super().__init__(master, text=text, command=command, bg=background,
+                         fg=foreground, activebackground=pressed,
+                         activeforeground=foreground, disabledforeground=palette.muted,
+                         relief="flat", bd=0, padx=theme.px(16, scale), pady=theme.px(8, scale),
                          font=fonts["text"], cursor="hand2", takefocus=True,
                          highlightthickness=theme.px(1, scale),
-                         highlightbackground=palette.surface_hover,
+                         highlightbackground=background,
                          highlightcolor=palette.accent)
         self.palette = palette
         self.scale = scale
+        self._background = background
+        self._hover = hover
+        self.bind("<Enter>", lambda _event: self._hover_in(), add="+")
+        self.bind("<Leave>", lambda _event: self._hover_out(), add="+")
+
+    def _hover_in(self) -> None:
+        if str(self.cget("state")) != "disabled":
+            self.configure(bg=self._hover)
+
+    def _hover_out(self) -> None:
+        self.configure(bg=self._background)
 
     def set_text(self, text: str) -> None:
         self.configure(text=text)
@@ -98,8 +206,8 @@ class Toggle(tk.Canvas):
                  palette: theme.Palette | None = None, scale: float = 1.0):
         self.palette = palette or theme.DARK
         self.scale = scale
-        self.width = theme.px(40, scale)
-        self.height = theme.px(22, scale)
+        self.width = theme.px(44, scale)
+        self.height = theme.px(24, scale)
         super().__init__(master, width=self.width, height=self.height,
                          bg=master.cget("bg"), highlightthickness=0, bd=0, takefocus=True)
         self._value = bool(value)
@@ -153,13 +261,13 @@ class Choice(tk.Menubutton):
     """A drop-down built from a real button and menu, so colours apply everywhere."""
 
     def __init__(self, master, palette: theme.Palette, fonts, scale: float = 1.0,
-                 on_change=None, width: int = 20):
-        super().__init__(master, text="", bg=palette.surface_hover, fg=palette.text,
-                         activebackground=palette.surface_pressed, activeforeground=palette.text,
-                         relief="flat", bd=0, padx=theme.px(12, scale), pady=theme.px(6, scale),
+                 on_change=None, width: int = 18):
+        super().__init__(master, text="", bg=palette.surface, fg=palette.text,
+                         activebackground=palette.surface_hover, activeforeground=palette.text,
+                         relief="flat", bd=0, padx=theme.px(12, scale), pady=theme.px(7, scale),
                          font=fonts["text"], anchor="w", cursor="hand2", takefocus=True,
                          width=width, highlightthickness=theme.px(1, scale),
-                         highlightbackground=palette.surface_hover,
+                         highlightbackground=palette.line,
                          highlightcolor=palette.accent)
         self.palette = palette
         self.scale = scale
@@ -172,6 +280,12 @@ class Choice(tk.Menubutton):
                              activebackground=palette.accent, activeforeground=palette.on_accent,
                              font=fonts["text"], bd=0)
         self.configure(menu=self._menu)
+        self.bind("<Enter>", lambda _event: self.configure(bg=palette.surface_hover), add="+")
+        self.bind("<Leave>", lambda _event: self.configure(bg=palette.surface), add="+")
+
+    @staticmethod
+    def _display(label: str) -> str:
+        return (label + "   \u25be") if label else label
 
     @property
     def value(self):
@@ -206,7 +320,7 @@ class Choice(tk.Menubutton):
         self._applying = True
         try:
             self._index_var().set(index)
-            self.configure(text=self._labels[index] if index >= 0 else "")
+            self.configure(text=self._display(self._labels[index]) if index >= 0 else "")
         finally:
             self._applying = False
 
@@ -221,9 +335,89 @@ class Choice(tk.Menubutton):
 
     def _picked(self, index: int) -> None:
         self._value = self._values[index]
-        self.configure(text=self._labels[index])
+        self.configure(text=self._display(self._labels[index]))
         if not self._applying and self._on_change is not None:
             self._on_change(self._value)
+
+
+class ScrollBar(tk.Canvas):
+    """A thin rounded scrollbar painted on a canvas instead of the native light one."""
+
+    def __init__(self, master, palette: theme.Palette, scale: float = 1.0, command=None):
+        self.palette = palette
+        self.scale = scale
+        self._command = command
+        self._first, self._last = 0.0, 1.0
+        self._drag_offset = None
+        super().__init__(master, width=theme.px(8, scale), bg=palette.base,
+                         highlightthickness=0, bd=0, cursor="arrow")
+        self.bind("<Configure>", lambda _event: self._draw())
+        self.bind("<Button-1>", self._press)
+        self.bind("<B1-Motion>", self._move)
+        self.bind("<ButtonRelease-1>", lambda _event: setattr(self, "_drag_offset", None))
+        self.bind("<Enter>", lambda _event: self.configure(cursor="hand2"))
+        self.bind("<Leave>", lambda _event: self.configure(cursor="arrow"))
+
+    def set(self, first, last) -> None:
+        try:
+            self._first, self._last = float(first), float(last)
+        except (TypeError, ValueError):
+            return
+        self._draw()
+
+    def _geometry(self):
+        height = max(1, self.winfo_height())
+        width = max(1, self.winfo_width())
+        pad = theme.px(2, self.scale)
+        span = max(0.0, self._last - self._first)
+        top = pad + self._first * (height - pad * 2)
+        bottom = pad + self._last * (height - pad * 2)
+        minimum = theme.px(28, self.scale)
+        if bottom - top < minimum:
+            bottom = top + minimum
+        if bottom > height - pad:
+            bottom = height - pad
+            top = max(pad, bottom - minimum)
+        return width, height, pad, top, bottom, span
+
+    def _draw(self) -> None:
+        if not self.winfo_exists():
+            return
+        self.delete("all")
+        width, height, pad, top, bottom, span = self._geometry()
+        if span >= 0.999:
+            return
+        radius = max(1, (width - pad * 2) / 2)
+        left, right = pad, width - pad
+        color = self.palette.surface_pressed
+        self.create_oval(left, top, left + radius * 2, top + radius * 2, fill=color, outline=color)
+        self.create_oval(right - radius * 2, bottom - radius * 2, right, bottom, fill=color, outline=color)
+        self.create_rectangle(left + radius, top, right - radius, bottom, fill=color, outline=color)
+
+    def _press(self, event) -> None:
+        width, height, pad, top, bottom, span = self._geometry()
+        if top <= event.y <= bottom:
+            self._drag_offset = event.y - top
+        else:
+            self._drag_offset = (bottom - top) / 2
+            self._drag_to(event.y)
+
+    def _move(self, event) -> None:
+        if self._drag_offset is not None:
+            self._drag_to(event.y)
+
+    def _drag_to(self, y: int) -> None:
+        if self._command is None:
+            return
+        width, height, pad, top, bottom, span = self._geometry()
+        height_thumb = max(1, bottom - top)
+        travel = max(1, height - pad * 2 - height_thumb)
+        fraction = (y - self._drag_offset - pad) / travel
+        fraction = max(0.0, min(1.0 - span, fraction))
+        try:
+            self._command("moveto", fraction)
+        except tk.TclError:
+            pass
 
 
 class ScrollFrame(tk.Frame):
@@ -233,10 +427,7 @@ class ScrollFrame(tk.Frame):
         super().__init__(master, bg=palette.base)
         self.palette = palette
         self.canvas = tk.Canvas(self, bg=palette.base, highlightthickness=0, bd=0)
-        self.bar = tk.Scrollbar(self, orient="vertical", command=self.canvas.yview,
-                                width=theme.px(10, scale), troughcolor=palette.base,
-                                bg=palette.surface_hover, activebackground=palette.surface_pressed,
-                                relief="flat", bd=0)
+        self.bar = ScrollBar(self, palette, scale, command=self.canvas.yview)
         self.canvas.configure(yscrollcommand=self.bar.set)
         self.canvas.pack(side="left", fill="both", expand=True)
         self.bar.pack(side="right", fill="y")
@@ -246,6 +437,9 @@ class ScrollFrame(tk.Frame):
         self.canvas.bind("<Configure>", self._canvas_changed)
         self.canvas.bind("<Enter>", lambda _event: self._wheel(True))
         self.canvas.bind("<Leave>", lambda _event: self._wheel(False))
+        self.bar.bind("<Enter>", lambda _event: self._wheel(True))
+        self.bar.bind("<Leave>", lambda _event: self._wheel(False))
+        self.bar.bind("<MouseWheel>", self._scroll)
 
     def _body_changed(self, _event=None) -> None:
         self.canvas.configure(scrollregion=self.canvas.bbox("all"))

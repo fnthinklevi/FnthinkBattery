@@ -4,28 +4,22 @@ from __future__ import annotations
 import tkinter as tk
 
 from . import theme
+from .widgets import Card
 
 
-class PreviewCard(tk.Frame):
+class PreviewCard(Card):
     def __init__(self, master, ctx, device_page: bool):
-        super().__init__(master, bg=ctx.palette.surface)
+        super().__init__(master, ctx.palette, ctx.fonts, ctx.scale, title="", hint="")
         self.ctx = ctx
         self.device_page = device_page
         self._signature = None
         self._request = None
         self._photo = None
-        pad = theme.px(16, ctx.scale)
-        texts = tk.Frame(self, bg=ctx.palette.surface)
-        texts.pack(side="left", fill="both", expand=True, padx=(pad, 0), pady=pad)
-        self.title = tk.Label(texts, text="", bg=ctx.palette.surface, fg=ctx.palette.text,
-                              font=ctx.fonts["head"], anchor="w")
-        self.title.pack(fill="x")
-        self.hint = tk.Label(texts, text="", bg=ctx.palette.surface, fg=ctx.palette.muted,
-                             font=ctx.fonts["small"], anchor="w", justify="left")
-        self.hint.pack(fill="x", pady=(theme.px(4, ctx.scale), 0))
-        self.image = tk.Label(self, bg=ctx.palette.surface)
-        self.image.pack(side="right", padx=pad, pady=pad)
-        self.bind("<Configure>", self._wrap)
+        self.title = self.title_label
+        self.hint = self.hint_label
+        self.image = tk.Label(self.control_slot, bg=ctx.palette.surface)
+        self.image.pack()
+        self.bind("<Configure>", self._wrap, add="+")
 
     def _wrap(self, _event=None) -> None:
         width = max(200, self.winfo_width() - theme.px(160, self.ctx.scale))
@@ -40,20 +34,20 @@ class PreviewCard(tk.Frame):
                 break
         if self.device_page:
             if device is None:
-                self.title.configure(text=self.ctx.tr("settings.preview_unavailable"))
-                self.hint.configure(text="")
+                self.set_title(self.ctx.tr("settings.preview_unavailable"))
+                self.set_hint("")
                 self.image.configure(image="")
                 self._signature = None
                 return
-            self.title.configure(text=str(device.get("name") or ""))
-            self.hint.configure(text=str(device.get("description") or ""))
+            self.set_title(str(device.get("name") or ""))
+            self.set_hint(str(device.get("description") or ""))
             signature = (key, device.get("level"), device.get("charging"), device.get("online"),
                          device.get("lowOverride"), device.get("paused"),
                          bool(state.get("iconLightTaskbar")), self.ctx.setting("low"),
                          self.ctx.setting("ring_style"))
         else:
-            self.title.configure(text=self.ctx.tr("settings.preview"))
-            self.hint.configure(text=self.ctx.tr("settings.preview_empty" if device else "settings.preview_unavailable"))
+            self.set_title(self.ctx.tr("settings.preview"))
+            self.set_hint(self.ctx.tr("settings.preview_empty" if device else "settings.preview_unavailable"))
             signature = (key,)
         if not key:
             return

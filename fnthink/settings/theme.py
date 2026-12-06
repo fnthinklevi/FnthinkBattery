@@ -36,50 +36,51 @@ class Palette:
 
 
 DARK = Palette(
-    base="#1c1c1c",
-    surface="#242424",
-    surface_hover="#2d2d2d",
-    surface_pressed="#333333",
-    text="#f2f2f2",
-    muted="#a3a3a3",
-    line="#2e2e2e",
+    base="#0f1115",
+    surface="#171a21",
+    surface_hover="#1f2430",
+    surface_pressed="#272d3a",
+    text="#f4f6fb",
+    muted="#9aa4b5",
+    line="#2a303c",
     accent="#4cc2ff",
-    accent_hover="#5fcaff",
-    on_accent="#000000",
-    link="#99ebff",
-    selected="#2b2b2b",
-    danger="#ff99a4",
+    accent_hover="#70d0ff",
+    on_accent="#001018",
+    link="#79dcff",
+    selected="#202633",
+    danger="#ff8b9a",
 )
 
 LIGHT = Palette(
-    base="#f3f3f3",
+    base="#f5f7fb",
     surface="#ffffff",
-    surface_hover="#f9f9f9",
-    surface_pressed="#f0f0f0",
-    text="#1a1a1a",
-    muted="#6d6d6d",
-    line="#e2e2e2",
-    accent="#005fb8",
-    accent_hover="#1a6ec0",
+    surface_hover="#f1f4f9",
+    surface_pressed="#e7ecf4",
+    text="#151922",
+    muted="#687386",
+    line="#e1e6ef",
+    accent="#0067c0",
+    accent_hover="#1a7bd1",
     on_accent="#ffffff",
-    link="#005fb8",
-    selected="#ebebeb",
+    link="#0067c0",
+    selected="#eaf1fb",
     danger="#c42b1c",
     light=True,
 )
 
 # Metrics at 100 %; the window multiplies them by the monitor scale.
-PAD = 28
-RAIL_WIDTH = 220
-RAIL_COLLAPSED = 48
-TITLE_H = 48
-CONTENT_MAX = 900
-CARD_RADIUS = 8
-ROW_H = 44
-FONT_TITLE = 24
-FONT_HEAD = 14
+PAD = 32
+RAIL_WIDTH = 248
+RAIL_COLLAPSED = 56
+TITLE_H = 52
+CONTENT_MAX = 960
+CARD_RADIUS = 12
+ROW_H = 48
+FONT_DISPLAY = 30
+FONT_TITLE = 26
+FONT_HEAD = 15
 FONT_TEXT = 13
-FONT_LABEL = 12
+FONT_LABEL = 11
 FONT_SMALL = 11
 
 

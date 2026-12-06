@@ -31,6 +31,14 @@ PAGE_CLASSES = {
     "about": AboutPage,
 }
 RESIZE_BORDER = 6
+NAV_GLYPHS = {
+    "general": "\u2699",
+    "devices": "\u25c9",
+    "icons": "\u25a6",
+    "notifications": "\u25d4",
+    "advanced": "\u2692",
+    "about": "\u24d8",
+}
 
 
 class SettingsWindow:
@@ -92,14 +100,26 @@ class SettingsWindow:
                 return name
         return "TkDefaultFont"
 
+    def _pick_display_font(self) -> str:
+        families = set(tkfont.families(self.root))
+        for name in ("Segoe UI Variable Display", "Segoe UI Variable Text", "Segoe UI", "Tahoma"):
+            if name in families:
+                return name
+        return self.font_family
+
     def _make_fonts(self) -> dict:
         px = lambda value: -theme.px(value, self.scale)
+        display_family = self._pick_display_font()
         return {
+            "display": tkfont.Font(self.root, family=display_family, size=px(theme.FONT_DISPLAY), weight="bold"),
             "title": tkfont.Font(self.root, family=self.font_family, size=px(theme.FONT_TITLE), weight="bold"),
             "head": tkfont.Font(self.root, family=self.font_family, size=px(theme.FONT_HEAD), weight="bold"),
+            "nav_selected": tkfont.Font(self.root, family=self.font_family, size=px(theme.FONT_TEXT), weight="bold"),
+            "nav": tkfont.Font(self.root, family=self.font_family, size=px(theme.FONT_TEXT)),
             "text": tkfont.Font(self.root, family=self.font_family, size=px(theme.FONT_TEXT)),
-            "label": tkfont.Font(self.root, family=self.font_family, size=px(theme.FONT_LABEL)),
+            "label": tkfont.Font(self.root, family=self.font_family, size=px(theme.FONT_LABEL), weight="bold"),
             "small": tkfont.Font(self.root, family=self.font_family, size=px(theme.FONT_SMALL)),
+            "eyebrow": tkfont.Font(self.root, family=self.font_family, size=px(10), weight="bold"),
         }
 
     def _build(self) -> None:
@@ -110,43 +130,89 @@ class SettingsWindow:
         self.titlebar.pack(side="top", fill="x")
         self.titlebar.pack_propagate(False)
 
+        self.app_mark = tk.Label(self.titlebar, text="\u26a1", bg=p.base, fg=p.accent,
+                                 font=self.fonts["head"], anchor="w")
+        self.app_mark.pack(side="left", padx=(px(theme.PAD), px(8)))
         self.title_label = tk.Label(self.titlebar, text=self.text("settings.title", "Settings"),
                                     bg=p.base, fg=p.text, font=self.fonts["head"], anchor="w")
-        self.title_label.pack(side="left", padx=(px(theme.PAD), 0))
+        self.title_label.pack(side="left")
 
         for glyph, command, name in (("\u2715", self.close, "close"),
                                      ("\u25a1", self.toggle_maximize, "maximize"),
                                      ("\u2013", self.iconify, "minimize")):
             button = tk.Button(self.titlebar, text=glyph, command=command, name=name,
-                               bg=p.base, fg=p.text, activebackground=p.surface_hover,
+                               bg=p.base, fg=p.muted, activebackground=p.surface_hover,
                                activeforeground=p.text, bd=0, relief="flat",
                                font=self.fonts["label"], width=3, cursor="hand2",
-                               takefocus=True, highlightthickness=px(1),
-                               highlightbackground=p.base, highlightcolor=p.accent)
-            button.pack(side="right", padx=(0, px(4)), pady=px(8))
+                               takefocus=True, highlightthickness=0)
+            button.pack(side="right", padx=(0, px(2)), pady=px(6))
+            if name == "close":
+                button.bind("<Enter>", lambda _event, b=button: b.configure(bg=p.danger, fg="#ffffff"))
+                button.bind("<Leave>", lambda _event, b=button: b.configure(bg=p.base, fg=p.muted))
+            else:
+                button.bind("<Enter>", lambda _event, b=button: b.configure(bg=p.surface_hover, fg=p.text))
+                button.bind("<Leave>", lambda _event, b=button: b.configure(bg=p.base, fg=p.muted))
 
         body = tk.Frame(self.root, bg=p.base)
         body.pack(side="top", fill="both", expand=True)
 
-        self.rail = tk.Frame(body, bg=p.base, width=px(theme.RAIL_WIDTH))
+        self.rail = tk.Frame(body, bg=p.surface, width=px(theme.RAIL_WIDTH))
         self.rail.pack(side="left", fill="y")
         self.rail.pack_propagate(False)
+        self.divider = tk.Frame(body, bg=p.line, width=px(1))
+        self.divider.pack(side="left", fill="y")
 
-        self.content = tk.Frame(body, bg=p.base)
-        self.content.pack(side="left", fill="both", expand=True, padx=(0, px(theme.PAD)))
+        self.brand = tk.Frame(self.rail, bg=p.surface)
+        self.brand.pack(fill="x", padx=px(16), pady=(px(16), px(18)))
+        mark = tk.Canvas(self.brand, width=px(40), height=px(40), bg=p.surface,
+                         highlightthickness=0, bd=0)
+        mark.pack(side="left")
+        self._draw_mark(mark, p, px)
+        brand_text = tk.Frame(self.brand, bg=p.surface)
+        brand_text.pack(side="left", padx=(px(10), 0))
+        tk.Label(brand_text, text="FnthinkBattery", bg=p.surface, fg=p.text,
+                 font=self.fonts["head"], anchor="w").pack(anchor="w")
+        tk.Label(brand_text, text="BATTERY MONITOR", bg=p.surface, fg=p.muted,
+                 font=self.fonts["eyebrow"], anchor="w").pack(anchor="w", pady=(px(1), 0))
 
+        self.version_label = tk.Label(self.rail, text="", bg=p.surface, fg=p.muted,
+                                      font=self.fonts["small"], anchor="w")
+        self.version_label.pack(side="bottom", fill="x", padx=px(22), pady=px(16))
+
+        nav = tk.Frame(self.rail, bg=p.surface)
+        nav.pack(fill="x", padx=px(10))
         for page in PAGE_ORDER:
-            button = tk.Button(self.rail, text=self.text("settings." + page, page.title()),
+            button = tk.Button(nav, text=self._nav_text(page, self.text("settings." + page, page.title())),
                                command=lambda name=page: self.show_page(name),
-                               bg=p.base, fg=p.text, activebackground=p.surface_hover,
+                               bg=p.surface, fg=p.muted, activebackground=p.selected,
                                activeforeground=p.text, bd=0, relief="flat", anchor="w",
-                               padx=px(theme.PAD), pady=px(10), font=self.fonts["text"],
-                               cursor="hand2", takefocus=True, highlightthickness=px(1),
-                               highlightbackground=p.base, highlightcolor=p.accent)
-            button.pack(fill="x", padx=px(8), pady=px(2))
+                               padx=px(14), pady=px(10), font=self.fonts["nav"],
+                               cursor="hand2", takefocus=True, highlightthickness=0)
+            button.pack(fill="x", pady=px(2))
             self._rail_buttons[page] = button
 
+        self.content = tk.Frame(body, bg=p.base)
+        self.content.pack(side="left", fill="both", expand=True)
+
         self.show_page(self._current_page, notify=False)
+
+    def _draw_mark(self, canvas: tk.Canvas, p: theme.Palette, px) -> None:
+        """A small battery mark: a rounded body and a terminal, drawn in accent."""
+        canvas.create_rectangle(px(7), px(11), px(30), px(29), outline=p.accent,
+                                width=px(2), fill=p.surface)
+        canvas.create_rectangle(px(30), px(16), px(34), px(24), outline=p.accent,
+                                fill=p.accent)
+        canvas.create_rectangle(px(11), px(15), px(17), px(20), outline="", fill=p.accent)
+
+    def _nav_text(self, page: str, label: str) -> str:
+        return "%s   %s" % (NAV_GLYPHS.get(page, "\u2022"), label)
+
+    def _paint_nav(self, selected: str) -> None:
+        for name, button in self._rail_buttons.items():
+            active = name == selected
+            button.configure(bg=self.palette.selected if active else self.palette.surface,
+                             fg=self.palette.text if active else self.palette.muted,
+                             font=self.fonts["nav_selected"] if active else self.fonts["nav"])
 
     def _place_initial(self) -> None:
         width = theme.px(self.state.width, self.scale)
@@ -165,6 +231,8 @@ class SettingsWindow:
     def _bind_chrome(self) -> None:
         self.titlebar.bind("<Button-1>", self._drag_start)
         self.titlebar.bind("<B1-Motion>", self._drag_move)
+        self.app_mark.bind("<Button-1>", self._drag_start)
+        self.app_mark.bind("<B1-Motion>", self._drag_move)
         self.title_label.bind("<Button-1>", self._drag_start)
         self.title_label.bind("<B1-Motion>", self._drag_move)
         self.titlebar.bind("<Double-Button-1>", lambda _event: self.toggle_maximize())
@@ -286,8 +354,7 @@ class SettingsWindow:
         for name, created in self.pages.items():
             created.frame.pack_forget()
         self.pages[page].frame.pack(fill="both", expand=True)
-        for name, button in self._rail_buttons.items():
-            button.configure(bg=self.palette.selected if name == page else self.palette.base)
+        self._paint_nav(page)
         self._current_page = page
         if self.model:
             self.pages[page].apply(self.model)
@@ -325,7 +392,15 @@ class SettingsWindow:
     def _refresh_texts(self) -> None:
         self.title_label.configure(text=self.text("settings.title", "Settings"))
         for page, button in self._rail_buttons.items():
-            button.configure(text=self.text("settings." + page, page.title()))
+            button.configure(text=self._nav_text(page, self.text("settings." + page, page.title())))
+        for page, view in self.pages.items():
+            header = getattr(view, "header", None)
+            if header is not None:
+                header.set_title(self.text("settings." + page, page.title()))
+        version = self.model.get("version")
+        if isinstance(version, str) and version:
+            self.version_label.configure(text="v" + version)
+        self._paint_nav(self._current_page)
 
     def show_error(self, message: str) -> None:
         page = self.pages.get(self._current_page)

@@ -214,8 +214,9 @@ class DevicesPage(Page):
 
     def _rebuild(self) -> None:
         state = self.state
-        for child in self.body.winfo_children():
-            child.destroy()
+        for child in list(self.body.winfo_children()):
+            if child is not self.header:
+                child.destroy()
         self.build()
         self._signature = self._current_signature()
         self.apply(state)

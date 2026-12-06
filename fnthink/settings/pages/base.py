@@ -4,7 +4,8 @@ from __future__ import annotations
 import tkinter as tk
 
 from .. import theme
-from ..widgets import ActionButton, Card, Expander, InfoBar, ScrollFrame, Section, Choice, Toggle, format_text
+from ..widgets import (ActionButton, Card, Expander, InfoBar, PageHeader, ScrollFrame, Section,
+                       Choice, Toggle, format_text)
 
 
 class PageContext:
@@ -66,8 +67,12 @@ class Page:
         self.scroll.pack(fill="both", expand=True)
         self.info = InfoBar(self.scroll.body, ctx.palette, ctx.fonts, ctx.scale)
         self.body = tk.Frame(self.scroll.body, bg=ctx.palette.base)
-        self.body.pack(fill="both", expand=True, padx=theme.px(theme.PAD, ctx.scale),
-                       pady=(theme.px(8, ctx.scale), theme.px(theme.PAD, ctx.scale)))
+        self.body.pack(fill="x", padx=theme.px(theme.PAD, ctx.scale),
+                       pady=(theme.px(12, ctx.scale), theme.px(theme.PAD, ctx.scale)))
+        self.header = PageHeader(self.body, ctx.palette, ctx.fonts, ctx.scale,
+                                 title=ctx.tr("settings." + self.id))
+        self.header.pack(fill="x", pady=(0, theme.px(18, ctx.scale)))
+        self.scroll.body.bind("<Configure>", self._center_body, add="+")
         self.build()
 
     # ---------------- building blocks
@@ -86,32 +91,42 @@ class Page:
     def show_error(self, message: str) -> None:
         self.info.show(message)
 
+    def _center_body(self, event) -> None:
+        if event.widget is not self.scroll.body:
+            return
+        gutter = max(theme.px(theme.PAD, self.ctx.scale),
+                     (event.width - theme.px(theme.CONTENT_MAX, self.ctx.scale)) // 2)
+        if getattr(self, "_gutter", None) != gutter:
+            self._gutter = gutter
+            self.body.pack_configure(padx=gutter)
+
     def on_hide(self) -> None:
         """Called before another page replaces this one; pages stop background work."""
 
     def section(self, key: str) -> Section:
         section = Section(self.body, self.ctx.tr(key), self.ctx.palette, self.ctx.fonts, self.ctx.scale)
-        section.pack(fill="x", pady=(theme.px(14, self.ctx.scale), theme.px(4, self.ctx.scale)))
+        section.pack(fill="x", pady=(theme.px(20, self.ctx.scale), theme.px(8, self.ctx.scale)))
         return section
 
     def card(self, title: str, control=None, hint: str = "") -> Card:
         card = Card(self.body, self.ctx.palette, self.ctx.fonts, self.ctx.scale,
                     title=title, hint=hint)
-        card.pack(fill="x", pady=(0, theme.px(6, self.ctx.scale)))
+        card.pack(fill="x", pady=(0, theme.px(8, self.ctx.scale)))
         if control is not None:
             widget = control(card.control_slot) if callable(control) else control
             if widget is not None and widget.master is card.control_slot:
                 widget.pack()
         return card
 
-    def button(self, text: str, command, parent=None) -> ActionButton:
-        return ActionButton(parent or self.body, text, command, self.ctx.palette, self.ctx.fonts, self.ctx.scale)
+    def button(self, text: str, command, parent=None, variant: str = "secondary") -> ActionButton:
+        return ActionButton(parent or self.body, text, command, self.ctx.palette,
+                            self.ctx.fonts, self.ctx.scale, variant=variant)
 
     def toggle(self, value: bool, on_change, parent=None) -> Toggle:
         return Toggle(parent or self.body, value=value, on_change=self._guard(on_change),
                       palette=self.ctx.palette, scale=self.ctx.scale)
 
-    def choice(self, options, value, on_change, width: int = 22, parent=None) -> Choice:
+    def choice(self, options, value, on_change, width: int = 18, parent=None) -> Choice:
         widget = Choice(parent or self.body, self.ctx.palette, self.ctx.fonts, self.ctx.scale,
                         on_change=self._guard(on_change), width=width)
         widget.set_options(options, value)
