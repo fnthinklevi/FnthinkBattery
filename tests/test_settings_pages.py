@@ -248,8 +248,18 @@ class PageTests(unittest.TestCase):
 
     def test_advanced_provider_toggle(self):
         page = self.page("advanced")
+        page.expander.toggle()
         page.provider_rows["xbox"]._clicked()
         self.assertIn(("setProvider", {"name": "xbox", "enabled": True}), self.client.commands)
+
+    def test_advanced_providers_stay_collapsed_until_opened(self):
+        page = self.page("advanced")
+        self.assertFalse(page.expander.open)
+        self.assertFalse(page.expander.body.winfo_manager())
+        self.assertEqual(page.provider_rows, {})
+        page.expander.toggle()
+        self.assertTrue(page.expander.open)
+        self.assertIn("xbox", page.provider_rows)
 
     def test_about_actions(self):
         page = self.page("about")
@@ -289,6 +299,7 @@ class PageTests(unittest.TestCase):
                   if page.frame.winfo_ismapped()]
         self.assertEqual(mapped, ["advanced"])
         self.assertEqual(self.window.pages["advanced"].frame.winfo_x(), 0)
+        self.assertFalse(self.window._page_cover.winfo_ismapped())
 
     def test_close_hides_the_window_before_saving(self):
         seen = []

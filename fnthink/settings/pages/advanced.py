@@ -26,14 +26,32 @@ class AdvancedPage(Page):
         self.path.pack(fill="x", padx=theme.px(16, ctx.scale), pady=(0, theme.px(6, ctx.scale)))
 
         self.expander = Expander(self.body, ctx.tr("settings.providers"), ctx.palette, ctx.fonts, ctx.scale,
-                                 icon="\u2692", tint="#06b6d4")
+                                 on_toggle=self._providers_toggled, icon="\u2692", tint="#06b6d4")
         self.expander.pack(fill="x", pady=(theme.px(18, ctx.scale), 0))
         tk.Label(self.expander.body, text=ctx.tr("settings.providers_hint"), bg=ctx.palette.base,
                  fg=ctx.palette.muted, font=ctx.fonts["small"], anchor="w", justify="left",
                  wraplength=theme.px(560, ctx.scale)).pack(
             fill="x", pady=(0, theme.px(8, ctx.scale)))
         self.provider_rows: dict[str, Toggle] = {}
+        self._providers_state = []
         self._providers_signature = None
+
+    def _providers_toggled(self) -> None:
+        # Building dozens of provider cards is the expensive part of Advanced.
+        # Keep it out of the page-open path and do it only when the user asks
+        # for the list.
+        if self.expander.open:
+            self._sync_providers(self._providers_state)
+
+    def _sync_providers(self, providers) -> None:
+        signature = tuple((item.get("name"), item.get("label")) for item in providers)
+        if signature != self._providers_signature:
+            self._rebuild_providers(providers)
+            return
+        for provider in providers:
+            toggle = self.provider_rows.get(str(provider.get("name")))
+            if toggle is not None:
+                toggle.set(bool(provider.get("enabled")))
 
     def _rebuild_providers(self, providers) -> None:
         for child in self.expander.body.winfo_children():
@@ -63,12 +81,6 @@ class AdvancedPage(Page):
         ctx = self.ctx
         self.status_file.set(bool(ctx.setting("status_file")))
         self.path.configure(text=str(state.get("statusPath") or ""))
-        providers = state.get("providers") or []
-        signature = tuple((item.get("name"), item.get("label")) for item in providers)
-        if signature != self._providers_signature:
-            self._rebuild_providers(providers)
-        else:
-            for provider in providers:
-                toggle = self.provider_rows.get(str(provider.get("name")))
-                if toggle is not None:
-                    toggle.set(bool(provider.get("enabled")))
+        self._providers_state = state.get("providers") or []
+        if self.expander.open:
+            self._sync_providers(self._providers_state)

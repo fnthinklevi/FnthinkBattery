@@ -53,7 +53,8 @@ class IconCatalog(tk.Frame):
     def _build(self) -> None:
         ctx, palette = self.ctx, self.ctx.palette
         self.expander = Expander(self, ctx.tr("settings.iconify_title"), palette, ctx.fonts, ctx.scale,
-                                 on_toggle=self._on_toggle, icon="\u25a6", tint="#f59e0b")
+                                 on_toggle=self._on_toggle, icon="\u25a6", tint="#f59e0b",
+                                 open=False)
         self.expander.pack(fill="x", pady=(0, theme.px(6, ctx.scale)))
         body = self.expander.body
 
@@ -144,7 +145,6 @@ class IconCatalog(tk.Frame):
         self.apply_button.configure(state="disabled")
 
         self._refresh_current()
-        self.expander.toggle()  # start collapsed
 
     def _wheel(self, event) -> None:
         self.canvas.yview_scroll(int(-event.delta / 120), "units")

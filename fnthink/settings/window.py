@@ -468,6 +468,10 @@ class SettingsWindow:
 
         self.content = tk.Frame(body, bg=p.base)
         self.content.pack(side="left", fill="both", expand=True)
+        # A solid page-coloured layer below the incoming page.  Without it the
+        # outgoing page peeks through the leading edge of the slide, which reads
+        # as a strip of the old tab that stays behind after a quick click.
+        self._page_cover = tk.Frame(self.content, bg=p.base)
 
         self.show_page(self._current_page, notify=False)
         self.root.focus_set()
@@ -741,6 +745,8 @@ class SettingsWindow:
         offset = theme.px(18, self.scale)
         target.frame.place(x=offset, y=0, relwidth=1, relheight=1)
         previous.frame.place(x=0, y=0, relwidth=1, relheight=1)
+        self._page_cover.place(x=0, y=0, relwidth=1, relheight=1)
+        self._page_cover.lift()
         target.frame.lift()
         steps = 9
         pair = (previous, target)
@@ -770,6 +776,10 @@ class SettingsWindow:
     def _finish_transition(self, previous, target) -> None:
         self._transition_job = None
         self._transition_pair = None
+        try:
+            self._page_cover.place_forget()
+        except tk.TclError:
+            pass
         try:
             previous.frame.place_forget()
         except tk.TclError:

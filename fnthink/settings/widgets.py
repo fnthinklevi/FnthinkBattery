@@ -1359,13 +1359,13 @@ class Expander(tk.Frame):
     HEIGHT = 40
 
     def __init__(self, master, title: str, palette: theme.Palette, fonts, scale: float = 1.0,
-                 on_toggle=None, icon: str = "\u25a0", tint: str = ""):
+                 on_toggle=None, icon: str = "\u25a0", tint: str = "", *, open: bool = False):
         super().__init__(master, bg=palette.base)
         self.palette = palette
         self.fonts = fonts
         self.scale = scale
         self._on_toggle = on_toggle
-        self._open = True
+        self._open = bool(open)
         self._title = title
         self._icon = icon
         self._tint = tint or palette.accent
@@ -1382,7 +1382,8 @@ class Expander(tk.Frame):
         self.header.bind("<FocusIn>", lambda _event: self._paint(), add="+")
         self.header.bind("<FocusOut>", lambda _event: self._paint(), add="+")
         self.body = tk.Frame(self, bg=palette.base)
-        self.body.pack(fill="x", pady=(theme.px(4, scale), 0))
+        if self._open:
+            self.body.pack(fill="x", pady=(theme.px(4, scale), 0))
 
     def _clicked(self, _event=None) -> str:
         self.toggle()
