@@ -44,6 +44,11 @@ Earlier entries, from before the FnthinkBattery naming, stay in CHANGELOG.md.
 - Settings page changes no longer flash the content area: the outgoing page
   stays visible while the incoming page is laid out, and pages are no longer
   switched from `place` to `pack` at the end of the slide.
+- The taskbar strip appears at once when the app starts even if a maximized app
+  such as Xshell 8 has focus. Windows reports that state as full-screen
+  (QUNS_BUSY) although the taskbar is visible; the strip now requires the
+  foreground window to cover the whole taskbar before staying hidden instead
+  of falling back to notification-area icons.
 - The packaged app bundles the runtime DLLs used by ctypes and Tcl/Tk, so
   Settings opens from the installed build instead of failing at startup.
 

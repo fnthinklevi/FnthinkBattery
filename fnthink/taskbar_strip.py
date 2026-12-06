@@ -254,12 +254,47 @@ def quiet_state(state: int) -> bool:
     return state in (2, 3, 4)
 
 
-def bars_hidden() -> bool:
-    """True when a full-screen application owns the screen.
+def rect_covers(rect, area) -> bool:
+    """True when one physical-pixel rectangle covers the other completely."""
+    return (rect[0] <= area[0] and rect[1] <= area[1]
+            and rect[2] >= area[2] and rect[3] >= area[3])
+
+
+def foreground_covers_taskbar(taskbar) -> bool:
+    """True only for a real full-screen window, not a maximized app.
+
+    Windows reports QUNS_BUSY for some maximized windows too (Xshell 8 is one),
+    even though the notification area is still visible.  In that state the
+    shell's answer alone would keep the strip hidden until the app loses focus.
+    """
+    if sys.platform != "win32" or taskbar is None:
+        return False
+    try:
+        import ctypes
+        from ctypes import wintypes
+        u = ctypes.windll.user32
+        u.GetForegroundWindow.restype = ctypes.c_void_p
+        u.GetWindowRect.argtypes = [ctypes.c_void_p, ctypes.POINTER(wintypes.RECT)]
+        hwnd = u.GetForegroundWindow()
+        if not hwnd:
+            return False
+        r = wintypes.RECT()
+        if not u.GetWindowRect(hwnd, ctypes.byref(r)):
+            return False
+        return rect_covers((r.left, r.top, r.right, r.bottom), taskbar)
+    except Exception:
+        log.debug("taskbar strip: foreground geometry failed", exc_info=True)
+        return False
+
+
+def bars_hidden(taskbar=None) -> bool:
+    """True when a full-screen application really owns the screen.
 
     The strip is a topmost window, so unlike the notification area it would keep
     floating over a game. Ask the shell the question it asks itself before it
-    shows a toast.
+    shows a toast.  QUNS_BUSY is not enough on its own: it also covers maximized
+    windows that leave the taskbar visible, so for that state the foreground
+    window must actually cover the taskbar rectangle.
     """
     if sys.platform != "win32":
         return False
@@ -267,7 +302,10 @@ def bars_hidden() -> bool:
         import ctypes
         state = ctypes.c_int(0)
         if ctypes.windll.shell32.SHQueryUserNotificationState(ctypes.byref(state)) == 0:
-            return quiet_state(state.value)
+            if state.value in (3, 4):       # D3D full screen, presentation mode
+                return True
+            if state.value == 2:            # busy: full screen or a maximized app
+                return foreground_covers_taskbar(taskbar)
     except Exception:
         log.debug("taskbar strip: notification state failed", exc_info=True)
     return False
@@ -1202,7 +1240,7 @@ class TaskbarStrip:
         scale = self._scale
         taskbar = g["taskbar"]
         tray = g["tray"]
-        if bars_hidden():
+        if bars_hidden(taskbar):
             # A game or a presentation owns the screen: the notification area is
             # gone with the bar, so the strip goes too (the tick brings it back).
             if not self._bars_hidden:

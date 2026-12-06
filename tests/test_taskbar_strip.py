@@ -266,6 +266,15 @@ class FreeSpanTests(unittest.TestCase):
         for state in (1, 5, 6, 7):     # not present, normal, quiet time, app
             self.assertFalse(taskbar_strip.quiet_state(state), state)
 
+    def test_a_maximized_window_does_not_count_as_a_full_screen_app(self):
+        """QUNS_BUSY also reports maximized windows; only a taskbar cover hides."""
+        taskbar = (0, 1032, 1920, 1080)
+        self.assertTrue(taskbar_strip.rect_covers((-8, -8, 1928, 1088), taskbar))
+        # Xshell 8 maximized, ending at the top of the taskbar: not full screen.
+        self.assertFalse(taskbar_strip.rect_covers((-11, -11, 2571, 1539),
+                                                   (0, 1528, 2560, 1600)))
+        self.assertFalse(taskbar_strip.rect_covers((0, 0, 1920, 1031), taskbar))
+
 
 class DeferTests(unittest.TestCase):
     """A tray icon that has just appeared must not cost the strip its place."""
