@@ -4,7 +4,7 @@ from __future__ import annotations
 import tkinter as tk
 
 from .. import theme
-from ..widgets import ActionButton, Card
+from ..widgets import ActionButton, Card, _rounded
 from .base import Page
 
 
@@ -19,10 +19,16 @@ class AboutPage(Page):
                             icon="\u26a1", tint="#3b82f6")
         self.version.title_label.configure(font=ctx.fonts["display"])
         self.version.pack(fill="x", pady=(0, theme.px(2, ctx.scale)))
-        badge = tk.Label(self.version.control_slot, text="WINDOWS", bg=ctx.palette.surface_hover,
-                         fg=ctx.palette.muted, font=ctx.fonts["eyebrow"], padx=theme.px(10, ctx.scale),
-                         pady=theme.px(5, ctx.scale))
+        font = ctx.fonts["eyebrow"]
+        badge_width = font.measure("WINDOWS") + theme.px(24, ctx.scale)
+        badge_height = theme.px(24, ctx.scale)
+        badge = tk.Canvas(self.version.control_slot, width=badge_width, height=badge_height,
+                          bg=ctx.palette.card, highlightthickness=0, bd=0)
         badge.pack()
+        _rounded(badge, 0, 0, badge_width, badge_height, badge_height / 2,
+                 fill=ctx.palette.surface_hover, outline="")
+        badge.create_text(badge_width / 2, badge_height / 2, text="WINDOWS",
+                          font=font, fill=ctx.palette.muted)
 
         self.section("settings.support")
         links = [("\u2699", "menu.diagnostics", "diagnostics", "#3b82f6"),

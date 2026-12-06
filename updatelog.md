@@ -30,6 +30,9 @@ Earlier entries, from before the FnthinkBattery naming, stay in CHANGELOG.md.
 
 ### Fixed
 
+- Settings rounded cards, icon tiles, switches, buttons, avatars and symbol
+  glyphs are drawn with supersampled bitmaps, so high-DPI edges and corners no
+  longer show stair-step aliasing.
 - The packaged app bundles the runtime DLLs used by ctypes and Tcl/Tk, so
   Settings opens from the installed build instead of failing at startup.
 

@@ -7,9 +7,18 @@ rounded corners, shadows and transitions belong to the effects pass.
 from __future__ import annotations
 
 import math
+import os
 import tkinter as tk
 
 from . import theme
+
+try:
+    from PIL import Image as _PILImage
+    from PIL import ImageDraw as _PILImageDraw
+    from PIL import ImageFont as _PILImageFont
+    from PIL import ImageTk as _PILImageTk
+except Exception:  # Pillow is optional for the settings preview harness.
+    _PILImage = _PILImageDraw = _PILImageFont = _PILImageTk = None
 
 
 def format_text(template: str, **values) -> str:
@@ -64,7 +73,135 @@ def _rounded_points(x0: float, y0: float, x1: float, y1: float, radius: float) -
 
 def _rounded(canvas: tk.Canvas, x0: float, y0: float, x1: float, y1: float,
              radius: float, **options) -> int:
-    return canvas.create_polygon(_rounded_points(x0, y0, x1, y1, radius), **options)
+    fill = options.pop("fill", "")
+    outline = options.pop("outline", "")
+    width = options.pop("width", 1)
+    tags = options.pop("tags", ())
+    if options or _PILImage is None:
+        polygon_options = {"fill": fill, "outline": outline, "width": width}
+        if tags:
+            polygon_options["tags"] = tags
+        return canvas.create_polygon(_rounded_points(x0, y0, x1, y1, radius), **polygon_options)
+
+    image_width = int(round(x1 - x0))
+    image_height = int(round(y1 - y0))
+    if image_width <= 0 or image_height <= 0:
+        return 0
+    key = (image_width, image_height, round(radius), fill, outline, round(width))
+    cache = getattr(canvas, "_rounded_photos", None)
+    if cache is None:
+        cache = {}
+        canvas._rounded_photos = cache
+    photo = cache.get(key)
+    if photo is None:
+        try:
+            photo = _rounded_photo(image_width, image_height, radius, fill, outline, width)
+            photo = _PILImageTk.PhotoImage(photo, master=canvas)
+        except Exception:
+            photo = False
+        cache[key] = photo
+    if photo:
+        return canvas.create_image(round(x0), round(y0), anchor="nw", image=photo, tags=tags)
+    polygon_options = {"fill": fill, "outline": outline, "width": width}
+    if tags:
+        polygon_options["tags"] = tags
+    return canvas.create_polygon(_rounded_points(x0, y0, x1, y1, radius), **polygon_options)
+
+
+def _rounded_photo(width: int, height: int, radius: float, fill: str, outline: str,
+                   line_width: float):
+    """Render a rounded rectangle at 4x and downsample it for clean HiDPI edges."""
+    factor = 4
+    canvas = _PILImage.new("RGBA", (width * factor, height * factor), (0, 0, 0, 0))
+    draw = _PILImageDraw.Draw(canvas)
+    corner = max(0, min(round(radius * factor), (width * factor) // 2,
+                        (height * factor) // 2))
+    boxes = [(0, 0, width * factor - 1, height * factor - 1)]
+    stroke = max(1, round(line_width * factor)) if outline else 0
+    draw.rounded_rectangle(
+        boxes[0], radius=corner, fill=fill or None, outline=outline or None,
+        width=stroke if outline else 1)
+    return canvas.resize((width, height), _PILImage.Resampling.LANCZOS)
+
+
+def _corner_photo(canvas: tk.Canvas, size: int, base: str, card: str, corner: str):
+    """A square corner mask with an anti-aliased quarter-circle edge."""
+    cache = getattr(canvas, "_corner_photos", None)
+    if cache is None:
+        cache = {}
+        canvas._corner_photos = cache
+    key = (size, base, card, corner)
+    photo = cache.get(key)
+    if photo is None:
+        factor = 4
+        pixels = size * factor
+        image = _PILImage.new("RGBA", (pixels, pixels), base)
+        draw = _PILImageDraw.Draw(image)
+        centres = {
+            "nw": (pixels, pixels),
+            "ne": (0, pixels),
+            "sw": (pixels, 0),
+            "se": (0, 0),
+        }
+        centre_x, centre_y = centres[corner]
+        draw.ellipse((centre_x - pixels, centre_y - pixels,
+                      centre_x + pixels, centre_y + pixels), fill=card)
+        photo = _PILImageTk.PhotoImage(
+            image.resize((size, size), _PILImage.Resampling.LANCZOS), master=canvas)
+        cache[key] = photo
+    return photo
+
+
+def _glyph_photo(canvas: tk.Canvas, glyph: str, size: int, color: str):
+    """Rasterise a symbol glyph at 4x so Canvas text fringing does not show."""
+    cache = getattr(canvas, "_glyph_photos", None)
+    if cache is None:
+        cache = {}
+        canvas._glyph_photos = cache
+    key = (glyph, size, color)
+    cached = cache.get(key)
+    if cached is not None:
+        return cached
+    box = max(12, round(size * 1.7))
+    factor = 4
+    pixels = box * factor
+    image = _PILImage.new("RGBA", (pixels, pixels), (0, 0, 0, 0))
+    draw = _PILImageDraw.Draw(image)
+    font = None
+    for filename in ("seguisym.ttf", "segoeui.ttf"):
+        path = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts", filename)
+        if not os.path.isfile(path):
+            continue
+        candidate = _PILImageFont.truetype(path, max(8, round(size * factor)))
+        if candidate.getmask(glyph).getbbox():
+            font = candidate
+            break
+    if font is None:
+        cache[key] = False
+        return False
+    draw.text((pixels / 2, pixels / 2), glyph, font=font, fill=color, anchor="mm")
+    if image.getbbox() is None:
+        cache[key] = False
+        return False
+    result = _PILImageTk.PhotoImage(
+        image.resize((box, box), _PILImage.Resampling.LANCZOS), master=canvas)
+    cache[key] = (result, box)
+    return cache[key]
+
+
+def _draw_glyph(canvas: tk.Canvas, x: float, y: float, glyph: str, size: int,
+                color: str, font=None) -> None:
+    if _PILImage is not None:
+        try:
+            photo = _glyph_photo(canvas, glyph, size, color)
+            if photo:
+                image, box = photo
+                canvas.create_image(round(x - box / 2), round(y - box / 2),
+                                    anchor="nw", image=image)
+                return
+        except Exception:
+            pass
+    canvas.create_text(x, y, text=glyph, font=font, fill=color)
 
 
 class Card(tk.Frame):
@@ -76,7 +213,8 @@ class Card(tk.Frame):
         super().__init__(master, bg=palette.base)
         self.palette = palette
         self.scale = scale
-        self._radius = theme.px(radius if radius is not None else theme.CARD_RADIUS, scale)
+        source_radius = radius if radius is not None else theme.CARD_RADIUS
+        self._radius = 0 if source_radius == 0 else theme.px(source_radius, scale)
         self.inner = tk.Frame(self, bg=palette.card)
         self.inner.pack(fill="both", expand=True)
         self.border = self.inner
@@ -95,8 +233,8 @@ class Card(tk.Frame):
             tile.grid(row=0, column=0, rowspan=2, padx=(0, theme.px(10, scale)))
             _rounded(tile, 1, 1, theme.px(27, scale), theme.px(27, scale), theme.px(7, scale),
                      fill=tint or palette.accent, outline="")
-            tile.create_text(theme.px(14, scale), theme.px(14, scale), text=icon,
-                             font=fonts["text"], fill="#ffffff")
+            _draw_glyph(tile, theme.px(14, scale), theme.px(14, scale), icon,
+                        theme.px(theme.FONT_TEXT * 1.5, scale), "#ffffff", fonts["text"])
 
         text = tk.Frame(self.lead, bg=palette.card)
         text.grid(row=0, column=1, sticky="w")
@@ -119,13 +257,15 @@ class Card(tk.Frame):
             control.pack()
 
         self._corners = {}
-        for corner in ("nw", "ne", "sw", "se"):
-            canvas = tk.Canvas(self, width=self._radius, height=self._radius,
-                               bg=palette.base, highlightthickness=0, bd=0)
-            canvas.place(x=0, y=0, width=self._radius, height=self._radius)
-            self._corners[corner] = canvas
-            self._paint_corner(canvas, corner)
-            tk.Misc.lift(canvas)
+        self._corner_photos = {}
+        if self._radius > 0:
+            for corner in ("nw", "ne", "sw", "se"):
+                canvas = tk.Canvas(self, width=self._radius, height=self._radius,
+                                   bg=palette.base, highlightthickness=0, bd=0)
+                canvas.place(x=0, y=0, width=self._radius, height=self._radius)
+                self._corners[corner] = canvas
+                self._paint_corner(canvas, corner)
+                tk.Misc.lift(canvas)
         self.bind("<Configure>", self._place_corners, add="+")
         self.bind("<Configure>", self._wrap_hint, add="+")
         self._corner_job = self.after_idle(self._place_corners)
@@ -156,6 +296,15 @@ class Card(tk.Frame):
     def _paint_corner(self, canvas: tk.Canvas, corner: str) -> None:
         radius = self._radius
         canvas.delete("all")
+        if _PILImageTk is not None:
+            try:
+                photo = _corner_photo(canvas, radius, self.palette.base,
+                                      self.palette.card, corner)
+                self._corner_photos[corner] = photo
+                canvas.create_image(0, 0, anchor="nw", image=photo)
+                return
+            except Exception:
+                pass
         boxes = {
             "nw": (0, 0, radius * 2, radius * 2),
             "ne": (-radius, 0, radius, radius * 2),
@@ -170,6 +319,8 @@ class Card(tk.Frame):
             self._corner_job = None
             return
         self._corner_job = None
+        if self._radius <= 0 or not self._corners:
+            return
         width, height = self.winfo_width(), self.winfo_height()
         radius = self._radius
         positions = {
@@ -211,6 +362,7 @@ class CardGroup(tk.Frame):
         self.inner.pack(fill="both", expand=True)
         self.rows: list[Card] = []
         self._corners = {}
+        self._corner_photos = {}
         for corner in ("nw", "ne", "sw", "se"):
             canvas = tk.Canvas(self, width=self.radius, height=self.radius,
                                bg=palette.base, highlightthickness=0, bd=0)
@@ -232,6 +384,15 @@ class CardGroup(tk.Frame):
     def _paint_corner(self, canvas: tk.Canvas, corner: str) -> None:
         radius = self.radius
         canvas.delete("all")
+        if _PILImageTk is not None:
+            try:
+                photo = _corner_photo(canvas, radius, self.palette.base,
+                                      self.palette.card, corner)
+                self._corner_photos[corner] = photo
+                canvas.create_image(0, 0, anchor="nw", image=photo)
+                return
+            except Exception:
+                pass
         boxes = {
             "nw": (0, 0, radius * 2, radius * 2),
             "ne": (-radius, 0, radius, radius * 2),
@@ -515,18 +676,16 @@ class Toggle(tk.Canvas):
         radius = self.height / 2
         light = _luminance(p.base) > 0.5
         off = _blend(p.surface_pressed, p.muted, 0.45)
-        track = _blend(off, p.accent, self._position)
-        self.create_oval(0, 0, self.height, self.height, fill=track, outline=track)
-        self.create_oval(self.width - self.height, 0, self.width, self.height,
-                         fill=track, outline=track)
-        self.create_rectangle(radius, 0, self.width - radius, self.height,
-                              fill=track, outline=track)
+        track = p.accent if self._value else off
+        _rounded(self, 1, 1, self.width - 1, self.height - 1, radius,
+                 fill=track, outline="")
         inset = theme.px(3, self.scale)
         thumb = self.height - inset * 2
         travel = self.width - self.height
         left = inset + travel * self._position
         color = "#ffffff" if self._value else ("#f5f7fb" if not light else "#ffffff")
-        self.create_oval(left, inset, left + thumb, inset + thumb, fill=color, outline=color)
+        _rounded(self, left, inset, left + thumb, inset + thumb, thumb / 2,
+                 fill=color, outline="")
         if self.focus_get() is self:
             _rounded(self, 1, 1, self.width - 1, self.height - 1, self.height / 2,
                      fill="", outline=p.text, width=theme.px(1, self.scale))
@@ -1018,9 +1177,7 @@ class ScrollBar(tk.Canvas):
         self.create_line(width / 2, pad, width / 2, height - pad,
                          fill=self.palette.line, width=max(1, theme.px(1, self.scale)))
         color = self.palette.accent if self._hover else self.palette.surface_pressed
-        self.create_oval(left, top, left + radius * 2, top + radius * 2, fill=color, outline=color)
-        self.create_oval(right - radius * 2, bottom - radius * 2, right, bottom, fill=color, outline=color)
-        self.create_rectangle(left + radius, top, right - radius, bottom, fill=color, outline=color)
+        _rounded(self, left, top, right, bottom, radius, fill=color, outline="")
 
     def _press(self, event) -> None:
         width, height, pad, top, bottom, span = self._geometry()
@@ -1177,8 +1334,8 @@ class SearchField(tk.Canvas):
                  fill=p.surface_hover, outline=p.accent if focused else "", width=px(1),
                  tags="chrome")
         centre_y = height / 2
-        self.create_oval(px(14), centre_y - px(6), px(26), centre_y + px(6),
-                         outline=p.muted, width=px(1.5), tags="chrome")
+        _rounded(self, px(14), centre_y - px(6), px(26), centre_y + px(6), px(6),
+                 fill="", outline=p.muted, width=px(1.5), tags="chrome")
         self.create_line(px(25), centre_y + px(5), px(30), centre_y + px(10),
                          fill=p.muted, width=px(1.5), tags="chrome")
         self.coords(self._window, px(36), height / 2)
@@ -1254,8 +1411,9 @@ class Expander(tk.Frame):
         tile_x, tile_y = px(12), (height - tile) / 2
         _rounded(self.header, tile_x, tile_y, tile_x + tile, tile_y + tile, px(7),
                  fill=self._tint, outline="")
-        self.header.create_text(tile_x + tile / 2, tile_y + tile / 2, text=self._icon,
-                                font=self.fonts["text"], fill="#ffffff")
+        _draw_glyph(self.header, tile_x + tile / 2, tile_y + tile / 2, self._icon,
+                    theme.px(theme.FONT_TEXT * 1.5, self.scale), "#ffffff",
+                    self.fonts["text"])
         self.header.create_text(px(46), height / 2, text=self._title, anchor="w",
                                 font=self.fonts["row"], fill=p.text)
         self.header.create_text(width - px(16), height / 2, text="\u25be" if self._open else "\u25b8",
@@ -1274,3 +1432,4 @@ class Expander(tk.Frame):
     @property
     def open(self) -> bool:
         return self._open
+

@@ -12,7 +12,7 @@ import tkinter as tk
 from tkinter import font as tkfont
 
 from . import dialogs, effects, theme
-from .widgets import SearchField, _blend, _rounded
+from .widgets import SearchField, _blend, _draw_glyph, _glyph_photo, _rounded
 from .pages.about import AboutPage
 from .pages.advanced import AdvancedPage
 from .pages.base import PageContext
@@ -168,8 +168,9 @@ class NavItem(tk.Canvas):
         tile_x, tile_y = px(12), (height - tile) / 2
         _rounded(self, tile_x, tile_y, tile_x + tile, tile_y + tile, px(7),
                  fill=p.surface_pressed if self._selected else self._tint, outline="")
-        self.create_text(tile_x + tile / 2, tile_y + tile / 2, text=self._glyph,
-                         font=self._normal_font, fill=p.text if self._selected else "#ffffff")
+        _draw_glyph(self, tile_x + tile / 2, tile_y + tile / 2, self._glyph,
+                    theme.px(theme.FONT_TEXT * 1.5, self.scale),
+                    p.text if self._selected else "#ffffff", self._normal_font)
         self.create_text(px(46), height / 2, text=self._text, anchor="w",
                          font=self._selected_font if self._selected else self._normal_font,
                          fill=p.text if self._selected or self._hover else p.muted)
@@ -302,8 +303,24 @@ class SettingsWindow:
                                font=self.fonts["text"], width=3, cursor="hand2",
                                takefocus=True, highlightthickness=0)
             button.pack(side="right", padx=(0, px(2)))
-            button.bind("<Enter>", lambda _event, b=button: b.configure(bg=p.danger, fg="#ffffff"))
-            button.bind("<Leave>", lambda _event, b=button: b.configure(bg=p.base, fg=p.muted))
+            icon_size = px(theme.FONT_TEXT)
+            try:
+                normal_icon = _glyph_photo(button, glyph, icon_size, p.muted)
+                hover_icon = _glyph_photo(button, glyph, icon_size, "#ffffff")
+            except Exception:
+                normal_icon = hover_icon = False
+            if normal_icon and hover_icon:
+                button._glyph_icons = (normal_icon[0], hover_icon[0])
+                button.configure(image=normal_icon[0], text="", width=0, height=0,
+                                 compound="center")
+                button.bind("<Enter>", lambda _event, b=button: b.configure(
+                    bg=p.danger, image=b._glyph_icons[1]), add="+")
+                button.bind("<Leave>", lambda _event, b=button: b.configure(
+                    bg=p.base, image=b._glyph_icons[0]), add="+")
+            button.bind("<Enter>", lambda _event, b=button: b.configure(bg=p.danger, fg="#ffffff"),
+                        add="+")
+            button.bind("<Leave>", lambda _event, b=button: b.configure(bg=p.base, fg=p.muted),
+                        add="+")
 
         # Kept as the hidden app-title label: the page title above is the visible
         # heading, while this is updated by translation code and tests.
@@ -372,7 +389,7 @@ class SettingsWindow:
 
     def _draw_mark(self, canvas: tk.Canvas, p: theme.Palette, px) -> None:
         """A round avatar tile with a white battery mark."""
-        canvas.create_oval(0, 0, px(30), px(30), fill=p.accent, outline="")
+        _rounded(canvas, 0, 0, px(30), px(30), px(15), fill=p.accent, outline="")
         canvas.create_rectangle(px(7), px(10), px(21), px(20), outline="#ffffff",
                                 width=px(2), fill=p.accent)
         canvas.create_rectangle(px(21), px(13), px(24), px(17), outline="#ffffff",
