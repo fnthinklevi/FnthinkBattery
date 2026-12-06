@@ -113,6 +113,15 @@ class PageTests(unittest.TestCase):
             page = self.page(name)
             self.assertTrue(page.frame.winfo_ismapped(), name)
 
+    def test_every_page_has_a_heading(self):
+        for name in ("general", "devices", "icons", "notifications", "advanced", "about"):
+            page = self.page(name)
+            self.assertEqual(page.header.title_label.cget("text"), self.window.text("settings." + name))
+
+    def test_choice_exposes_its_dropdown_affordance(self):
+        page = self.page("general")
+        self.assertIn("\u25be", page.language.cget("text"))
+
     def test_general_controls_send_global_settings(self):
         page = self.page("general")
         page.language._picked(1)
