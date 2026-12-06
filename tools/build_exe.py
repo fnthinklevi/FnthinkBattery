@@ -108,6 +108,16 @@ coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name='FnthinkBa
 """
     specpath.write_text(spec, encoding="utf-8")
     env = build_process_environment()
+    # Anaconda keeps the DLLs behind _ctypes, _ssl and _tkinter in
+    # <prefix>\Library\bin rather than beside python.exe. PyInstaller resolves
+    # dependent DLLs through PATH, so without this a frozen build starts with
+    # "ImportError: DLL load failed while importing _ctypes". Prepend the
+    # interpreter's own runtime directories and leave the caller's PATH intact.
+    runtime_root = Path(sys.base_prefix)
+    runtime_dirs = [runtime_root / "Library" / "bin", runtime_root / "DLLs", runtime_root]
+    env["PATH"] = os.pathsep.join(
+        [str(path) for path in runtime_dirs if path.is_dir()]
+        + ([env["PATH"]] if env.get("PATH") else []))
     env["PYINSTALLER_CONFIG_DIR"] = str(workpath / "cache")
     subprocess.run([str(python), "-I", "-m", "PyInstaller", str(specpath), "--noconfirm", "--clean",
                     "--distpath", str(distpath.resolve()), "--workpath", str(workpath)],
