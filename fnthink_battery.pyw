@@ -48,7 +48,7 @@ APP_NAME = "FnthinkBattery"
 # caches the initial tooltip; do not reuse the unbranded prototype's label.
 TRAY_APP_TIP = "FnthinkBattery - wireless device batteries"
 APP_TITLE = "FnthinkBattery"
-VERSION = "1.1.1"
+VERSION = "1.2.0"
 STRIP_RETRY_SECONDS = 45         # how often a strip that found no room asks again
 PRETEND_VERSION = ""             # --pretend-version 1.0.0: test the updater with a built copy
 

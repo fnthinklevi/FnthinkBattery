@@ -5,6 +5,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project follows [Semantic Versioning](https://semver.org/).
 Earlier entries, from before the FnthinkBattery naming, stay in CHANGELOG.md.
 
+## [1.2.0] - 2026-12-06
+
+### Changed
+
+- Settings has a modern shell: a wider rail with a battery mark, icon navigation
+  and the running version; a quieter title bar; page headers with a clear type
+  hierarchy; rounded cards; consistent dropdowns and switches; and a centered,
+  readable content column instead of full-width rows.
+- The About page is now an app card with a Windows badge, full-width support
+  cards with clear actions, and a matching licenses row.
+
 ## [1.1.1] - 2026-12-05
 
 ### Added
