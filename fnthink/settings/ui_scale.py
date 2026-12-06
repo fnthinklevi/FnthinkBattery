@@ -58,8 +58,12 @@ def percent(mode, dpi: float = 1.0, native_width: int = 0, native_height: int = 
 
 
 def scale(mode, dpi: float, native_width: int = 0, native_height: int = 0) -> float:
-    """Physical pixels per design pixel, with the Windows scale applied once."""
-    return max(1.0, float(dpi)) * density(mode, dpi, native_width, native_height)
+    """Physical pixels per design pixel, with the Windows scale applied once.
+
+    The lower bound only guards against nonsense.  It must stay below 1.0 so
+    the 90 % step really shrinks on a 100 % Windows desktop as well.
+    """
+    return max(0.5, float(dpi)) * density(mode, dpi, native_width, native_height)
 
 
 def load(path: Path) -> str:

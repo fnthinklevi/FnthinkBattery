@@ -23,6 +23,10 @@ class ModeTests(unittest.TestCase):
         self.assertAlmostEqual(ui_scale.scale("125", 1.5), 1.875)
         self.assertEqual(ui_scale.percent(ui_scale.SYSTEM), 100)
 
+    def test_ninety_percent_shrinks_at_one_hundred_percent_windows_scale(self):
+        self.assertAlmostEqual(ui_scale.scale("90", 1.0), 0.9)
+        self.assertAlmostEqual(ui_scale.scale("90", 1.5), 1.35)
+
     def test_system_uses_native_pixels_and_never_enlarges(self):
         # 2560 x 1600 at 150 % has 1707 x 1067 logical DIPs, enough for the
         # 1280 x 800 design.  Passing the already scaled 1707 x 1067 rectangle
