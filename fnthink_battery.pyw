@@ -1882,6 +1882,18 @@ class App:
 
     def open_settings(self, device_key: Optional[str] = None, *, page: Optional[str] = None) -> None:
         from fnthink.settings_host import SettingsHost
+        # A tray flyout or the device dashboard is topmost by design. Leaving
+        # either open would float over the settings window, so dismiss the
+        # transient UI before the real window is raised.
+        for host in (getattr(self, "flyout", None), getattr(self, "ui_host", None)):
+            if host is None:
+                continue
+            if getattr(host, "dashboard", None) is None and not getattr(host, "panels", None):
+                continue
+            try:
+                host.call(host.close)
+            except Exception:
+                pass
         with self.lock:
             if self.stopping():
                 return

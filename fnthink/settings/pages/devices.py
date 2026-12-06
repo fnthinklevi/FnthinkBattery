@@ -67,17 +67,21 @@ class DevicesPage(Page):
         self.section("settings.device")
 
         editor_card = self.card(ctx.tr("settings.rename"))
-        editor = tk.Frame(editor_card.control_slot, bg=ctx.palette.surface_hover)
-        editor.pack()
-        entry = tk.Entry(editor, bg=ctx.palette.surface_hover, fg=ctx.palette.text,
+        editor = tk.Frame(editor_card.control_slot, bg=ctx.palette.surface)
+        editor.pack(fill="x")
+        field = tk.Frame(editor, bg=ctx.palette.base, highlightthickness=theme.px(1, ctx.scale),
+                         highlightbackground=ctx.palette.line, highlightcolor=ctx.palette.accent)
+        field.pack(side="left", fill="x", expand=True, padx=(0, theme.px(8, ctx.scale)))
+        entry = tk.Entry(field, bg=ctx.palette.base, fg=ctx.palette.text,
                          insertbackground=ctx.palette.text, relief="flat", bd=0,
-                         font=ctx.fonts["text"], width=26)
-        entry.pack(side="left", fill="x", expand=True, padx=theme.px(12, ctx.scale),
-                   pady=theme.px(6, ctx.scale))
+                         font=ctx.fonts["text"], width=16)
+        entry.pack(fill="x", padx=theme.px(10, ctx.scale), pady=theme.px(7, ctx.scale))
         entry.insert(0, str(device.get("name", "")))
+        entry.bind("<FocusIn>", lambda _event: field.configure(highlightbackground=ctx.palette.accent), add="+")
+        entry.bind("<FocusOut>", lambda _event: field.configure(highlightbackground=ctx.palette.line), add="+")
         apply = ActionButton(editor, ctx.tr("settings.change_name"),
                              lambda: self._commit_name(entry), ctx.palette, ctx.fonts, ctx.scale)
-        apply.pack(side="right", padx=theme.px(6, ctx.scale), pady=theme.px(4, ctx.scale))
+        apply.pack(side="right")
         entry.bind("<Return>", lambda _event: self._commit_name(entry))
         entry.bind("<Escape>", lambda _event: entry.delete(0, "end") or entry.insert(0, str(self.device.get("name", ""))))
         self.device_widgets["name"] = entry

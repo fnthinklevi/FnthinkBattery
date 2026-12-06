@@ -15,6 +15,13 @@ Earlier entries, from before the FnthinkBattery naming, stay in CHANGELOG.md.
   readable content column instead of full-width rows.
 - The About page is now an app card with a Windows badge, full-width support
   cards with clear actions, and a matching licenses row.
+- Navigation uses an inset selection pill, quieter hover feedback and the same
+  card edge as the content; page changes and switches animate, while dropdowns
+  are drawn in the app palette instead of the native white Windows menu.
+- Opening Settings now closes the tray flyout and device dashboard first, so
+  their always-on-top layers cannot sit over the settings window.
+- Settings follows the Windows animation preference and high-contrast mode: when
+  animations are off, pages and controls change immediately.
 
 ### Fixed
 

@@ -99,6 +99,7 @@ class DeviceDashboard:
         self._note = ""
         self._note_id = None
         self._refresh_id = None
+        self._alpha_job = None
         self._settings_state = ""      # "" -> "opening" -> "opened" | "failed"
         self._settings_hold = 0.0
         self._fonts = {}
@@ -164,6 +165,7 @@ class DeviceDashboard:
         self._draw()
         self._place_window()
         self.win.deiconify()
+        self._animate_in()
         try:
             self.win.update_idletasks()
             self.hwnd = int(self.win.wm_frame(), 16)
@@ -190,7 +192,7 @@ class DeviceDashboard:
         if self._destroyed:
             return
         self._destroyed = True
-        for attr in ("_poll_id", "_tick_id", "_note_id", "_refresh_id"):
+        for attr in ("_poll_id", "_tick_id", "_note_id", "_refresh_id", "_alpha_job"):
             ident = getattr(self, attr)
             if ident is not None:
                 try:
@@ -249,6 +251,38 @@ class DeviceDashboard:
         self._position = (int(x), int(y))
         self.win.geometry(f"{width}x{height}+{int(x)}+{int(y)}")
         self.canvas.configure(width=width, height=height)
+
+    def _animate_in(self) -> None:
+        """A short rise and alpha ramp; the dashboard should feel attached to the tray."""
+        from .settings import theme
+        if self.win is None or not theme.animations_enabled():
+            return
+        width, height = self._size
+        x, y = self._position
+        start_y = y + self._px(8)
+        try:
+            self.win.attributes("-alpha", 0.0)
+            self.win.geometry(f"{width}x{height}+{x}+{start_y}")
+        except Exception:
+            return
+        steps = 7
+
+        def step(number: int) -> None:
+            self._alpha_job = None
+            if self._destroyed or self.win is None:
+                return
+            progress = number / steps
+            eased = 1 - (1 - progress) ** 2
+            try:
+                self.win.attributes("-alpha", eased)
+                self.win.geometry(
+                    f"{width}x{height}+{x}+{int(start_y + (y - start_y) * eased)}")
+            except Exception:
+                return
+            if number < steps:
+                self._alpha_job = self._root.after(14, step, number + 1)
+
+        self._alpha_job = self._root.after(0, step, 1)
 
     # ---------------- drawing
     def _draw(self) -> None:

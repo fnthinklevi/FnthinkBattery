@@ -158,6 +158,22 @@ def high_contrast_palette() -> Palette | None:
     )
 
 
+def animations_enabled() -> bool:
+    """Respect Windows' animation preference instead of moving everything anyway."""
+    if high_contrast():
+        return False
+    if sys.platform != "win32":
+        return True
+    try:
+        enabled = ctypes.c_int(1)
+        # SPI_GETCLIENTAREAANIMATION
+        ok = ctypes.windll.user32.SystemParametersInfoW(
+            0x1042, 0, ctypes.byref(enabled), 0)
+        return bool(enabled.value) if ok else True
+    except (AttributeError, OSError):
+        return True
+
+
 def _luminance_hex(colour: str) -> float:
     try:
         rgb = tuple(int(colour[index:index + 2], 16) for index in (1, 3, 5))

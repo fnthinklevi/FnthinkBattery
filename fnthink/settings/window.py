@@ -12,6 +12,7 @@ import tkinter as tk
 from tkinter import font as tkfont
 
 from . import dialogs, effects, theme
+from .widgets import _blend, _rounded
 from .pages.about import AboutPage
 from .pages.advanced import AdvancedPage
 from .pages.base import PageContext
@@ -41,6 +42,130 @@ NAV_GLYPHS = {
 }
 
 
+class NavItem(tk.Canvas):
+    """A navigation row with a rounded selection pill and a quiet hover ease."""
+
+    HEIGHT = 40
+
+    def __init__(self, master, glyph: str, text: str, palette: theme.Palette, fonts,
+                 scale: float = 1.0, command=None):
+        self.palette = palette
+        self.scale = scale
+        self._normal_font = fonts["nav"]
+        self._selected_font = fonts["nav_selected"]
+        self._glyph = glyph
+        self._text = text
+        self._command = command
+        self._selected = False
+        self._hover = False
+        self._bg = palette.surface
+        self._job = None
+        super().__init__(master, height=theme.px(self.HEIGHT, scale), bg=palette.surface,
+                         highlightthickness=0, bd=0, takefocus=True, cursor="hand2")
+        self.bind("<Configure>", lambda _event: self._paint(), add="+")
+        self.bind("<Button-1>", lambda _event: self._invoke(), add="+")
+        self.bind("<space>", lambda _event: self._invoke(), add="+")
+        self.bind("<Return>", lambda _event: self._invoke(), add="+")
+        self.bind("<Enter>", lambda _event: self._hover_in(), add="+")
+        self.bind("<Leave>", lambda _event: self._hover_out(), add="+")
+        self.bind("<FocusIn>", lambda _event: self._paint(), add="+")
+        self.bind("<FocusOut>", lambda _event: self._paint(), add="+")
+        self.bind("<Destroy>", lambda _event: self._cancel_animation(), add="+")
+
+    def set_text(self, text: str) -> None:
+        self._text = text
+        self._paint()
+
+    def configure(self, **kwargs):
+        text = kwargs.pop("text", None)
+        if text is not None:
+            self.set_text(str(text))
+        # The rail owns the surface colour; callers may still set bg on other
+        # canvas implementations, so only forward options that Tk understands.
+        if kwargs:
+            return super().configure(**kwargs)
+        return None
+
+    def set_selected(self, selected: bool) -> None:
+        self._selected = bool(selected)
+        self._cancel_animation()
+        self._bg = self._target_background()
+        self._paint()
+
+    def _invoke(self) -> str:
+        if self._command is not None:
+            self._command()
+        return "break"
+
+    def _target_background(self) -> str:
+        if self._selected:
+            return self.palette.selected
+        if self._hover:
+            return self.palette.surface_hover
+        return self.palette.surface
+
+    def _hover_in(self) -> None:
+        self._hover = True
+        self._animate_to(self.palette.surface_pressed if self._selected
+                         else self.palette.surface_hover)
+
+    def _hover_out(self) -> None:
+        self._hover = False
+        self._animate_to(self._target_background())
+
+    def _cancel_animation(self) -> None:
+        if self._job is not None:
+            try:
+                self.after_cancel(self._job)
+            except tk.TclError:
+                pass
+            self._job = None
+
+    def _animate_to(self, target: str) -> None:
+        self._cancel_animation()
+        if not theme.animations_enabled():
+            self._bg = target
+            self._paint()
+            return
+        start = self._bg
+        steps = 5
+
+        def step(number: int) -> None:
+            self._job = None
+            if not self.winfo_exists():
+                return
+            self._bg = _blend(start, target, number / steps)
+            self._paint()
+            if number < steps:
+                self._job = self.after(14, step, number + 1)
+
+        self._job = self.after(0, step, 1)
+
+    def _paint(self) -> None:
+        if not self.winfo_exists():
+            return
+        self.delete("all")
+        p, px = self.palette, lambda value: theme.px(value, self.scale)
+        width = max(px(80), self.winfo_width())
+        height = max(px(24), self.winfo_height())
+        left, right = px(7), width - px(7)
+        top, bottom = px(2), height - px(2)
+        _rounded(self, left, top, right, bottom, px(8), fill=self._bg, outline="")
+        if self._selected:
+            _rounded(self, px(9), px(12), px(12), height - px(12), px(2),
+                     fill=p.accent, outline="")
+        focused = self.focus_get() is self
+        if focused:
+            _rounded(self, left, top, right, bottom, px(8), fill="",
+                     outline=p.accent, width=px(1))
+        self.create_text(px(22), height / 2, text=self._glyph, anchor="w",
+                         font=self._selected_font if self._selected else self._normal_font,
+                         fill=p.accent if self._selected else p.muted if not self._hover else p.text)
+        self.create_text(px(42), height / 2, text=self._text, anchor="w",
+                         font=self._selected_font if self._selected else self._normal_font,
+                         fill=p.text if self._selected or self._hover else p.muted)
+
+
 class SettingsWindow:
     def __init__(self, root: tk.Tk, state: WindowState, palette: theme.Palette,
                  labels: dict, client, on_close, on_page):
@@ -63,7 +188,8 @@ class SettingsWindow:
         self._language = self.model.get("language")
         self.selected_device_key = self.model.get("selectedDeviceKey")
         self.pages: dict[str, object] = {}
-        self._rail_buttons: dict[str, tk.Button] = {}
+        self._rail_buttons: dict[str, NavItem] = {}
+        self._transition_job = None
 
         root.withdraw()
         root.overrideredirect(True)
@@ -90,6 +216,8 @@ class SettingsWindow:
     def _root_destroyed(self, event) -> None:
         if event.widget is self.root and getattr(self, "_fade_cancel", None) is not None:
             self._fade_cancel()
+        if event.widget is self.root:
+            self._cancel_transition()
 
     # ---------------- construction
 
@@ -155,6 +283,8 @@ class SettingsWindow:
 
         body = tk.Frame(self.root, bg=p.base)
         body.pack(side="top", fill="both", expand=True)
+        tk.Frame(self.root, bg=p.line, height=px(1)).place(x=0, y=px(theme.TITLE_H),
+                                                           relwidth=1)
 
         self.rail = tk.Frame(body, bg=p.surface, width=px(theme.RAIL_WIDTH))
         self.rail.pack(side="left", fill="y")
@@ -180,16 +310,14 @@ class SettingsWindow:
         self.version_label.pack(side="bottom", fill="x", padx=px(22), pady=px(16))
 
         nav = tk.Frame(self.rail, bg=p.surface)
-        nav.pack(fill="x", padx=px(10))
+        nav.pack(fill="x", padx=px(8))
         for page in PAGE_ORDER:
-            button = tk.Button(nav, text=self._nav_text(page, self.text("settings." + page, page.title())),
-                               command=lambda name=page: self.show_page(name),
-                               bg=p.surface, fg=p.muted, activebackground=p.selected,
-                               activeforeground=p.text, bd=0, relief="flat", anchor="w",
-                               padx=px(14), pady=px(10), font=self.fonts["nav"],
-                               cursor="hand2", takefocus=True, highlightthickness=0)
-            button.pack(fill="x", pady=px(2))
-            self._rail_buttons[page] = button
+            item = NavItem(nav, NAV_GLYPHS.get(page, "\u2022"),
+                           self.text("settings." + page, page.title()),
+                           p, self.fonts, self.scale,
+                           command=lambda name=page: self.show_page(name))
+            item.pack(fill="x", pady=px(1))
+            self._rail_buttons[page] = item
 
         self.content = tk.Frame(body, bg=p.base)
         self.content.pack(side="left", fill="both", expand=True)
@@ -208,11 +336,8 @@ class SettingsWindow:
         return "%s   %s" % (NAV_GLYPHS.get(page, "\u2022"), label)
 
     def _paint_nav(self, selected: str) -> None:
-        for name, button in self._rail_buttons.items():
-            active = name == selected
-            button.configure(bg=self.palette.selected if active else self.palette.surface,
-                             fg=self.palette.text if active else self.palette.muted,
-                             font=self.fonts["nav_selected"] if active else self.fonts["nav"])
+        for name, item in self._rail_buttons.items():
+            item.set_selected(name == selected)
 
     def _place_initial(self) -> None:
         width = theme.px(self.state.width, self.scale)
@@ -349,17 +474,74 @@ class SettingsWindow:
         if page not in self.pages:
             self.pages[page] = PAGE_CLASSES[page](PageContext(self, self.content))
         previous = self.pages.get(self._current_page)
+        target = self.pages[page]
         if previous is not None and self._current_page != page:
             previous.on_hide()
-        for name, created in self.pages.items():
+        self._cancel_transition()
+        for created in self.pages.values():
             created.frame.pack_forget()
-        self.pages[page].frame.pack(fill="both", expand=True)
+            created.frame.place_forget()
+        if (previous is not None and previous is not target and notify
+                and theme.animations_enabled() and self.root.winfo_viewable()):
+            self._slide_page(previous, target)
+        else:
+            target.frame.pack(fill="both", expand=True)
         self._paint_nav(page)
         self._current_page = page
         if self.model:
-            self.pages[page].apply(self.model)
+            target.apply(self.model)
         if notify:
             self.on_page(page)
+
+    def _cancel_transition(self) -> None:
+        if self._transition_job is not None:
+            try:
+                self.root.after_cancel(self._transition_job)
+            except tk.TclError:
+                pass
+            self._transition_job = None
+
+    def _slide_page(self, previous, target) -> None:
+        """A short horizontal settle when moving between pages.
+
+        Both pages are opaque frames, so a small offset makes the new page
+        arrive from the right without a costly alpha composite or a flash.
+        """
+        offset = theme.px(18, self.scale)
+        target.frame.place(x=offset, y=0, relwidth=1, relheight=1)
+        previous.frame.place(x=0, y=0, relwidth=1, relheight=1)
+        target.frame.lift()
+        steps = 9
+
+        def step(number: int) -> None:
+            self._transition_job = None
+            if not target.frame.winfo_exists() or not previous.frame.winfo_exists():
+                return
+            eased = 1 - (1 - number / steps) ** 3
+            try:
+                target.frame.place_configure(x=int(offset * (1 - eased)))
+                previous.frame.place_configure(x=int(-offset * 0.22 * eased))
+            except tk.TclError:
+                return
+            if number < steps:
+                self._transition_job = self.root.after(15, step, number + 1)
+            else:
+                self._finish_transition(previous, target)
+
+        self._transition_job = self.root.after(0, step, 1)
+
+    def _finish_transition(self, previous, target) -> None:
+        self._transition_job = None
+        try:
+            previous.frame.place_forget()
+        except tk.TclError:
+            pass
+        try:
+            target.frame.place_forget()
+            if not target.frame.winfo_manager():
+                target.frame.pack(fill="both", expand=True)
+        except tk.TclError:
+            pass
 
     def apply_model(self, state: dict | None = None) -> None:
         """Re-render from a backend state message without rebuilding the window."""
@@ -391,8 +573,8 @@ class SettingsWindow:
 
     def _refresh_texts(self) -> None:
         self.title_label.configure(text=self.text("settings.title", "Settings"))
-        for page, button in self._rail_buttons.items():
-            button.configure(text=self._nav_text(page, self.text("settings." + page, page.title())))
+        for page, item in self._rail_buttons.items():
+            item.set_text(self.text("settings." + page, page.title()))
         for page, view in self.pages.items():
             header = getattr(view, "header", None)
             if header is not None:

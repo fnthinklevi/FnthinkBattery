@@ -28,8 +28,9 @@ class AdvancedPage(Page):
         self.expander = Expander(self.body, ctx.tr("settings.providers"), ctx.palette, ctx.fonts, ctx.scale)
         self.expander.pack(fill="x")
         tk.Label(self.expander.body, text=ctx.tr("settings.providers_hint"), bg=ctx.palette.base,
-                 fg=ctx.palette.muted, font=ctx.fonts["small"], anchor="w").pack(
-            fill="x", pady=(0, theme.px(6, ctx.scale)))
+                 fg=ctx.palette.muted, font=ctx.fonts["small"], anchor="w", justify="left",
+                 wraplength=theme.px(560, ctx.scale)).pack(
+            fill="x", pady=(0, theme.px(8, ctx.scale)))
         self.provider_rows: dict[str, Toggle] = {}
         self._providers_signature = None
 
@@ -40,16 +41,19 @@ class AdvancedPage(Page):
         self.provider_rows = {}
         for provider in providers:
             name = str(provider.get("name", ""))
-            row = tk.Frame(self.expander.body, bg=self.ctx.palette.base)
-            row.pack(fill="x", pady=theme.px(2, self.ctx.scale))
-            tk.Label(row, text=str(provider.get("label", name)), bg=self.ctx.palette.base,
+            row = tk.Frame(self.expander.body, bg=self.ctx.palette.surface,
+                           highlightthickness=1, highlightbackground=self.ctx.palette.line)
+            row.pack(fill="x", pady=theme.px(3, self.ctx.scale))
+            tk.Label(row, text=str(provider.get("label", name)), bg=self.ctx.palette.surface,
                      fg=self.ctx.palette.text, font=self.ctx.fonts["text"], anchor="w").pack(
-                side="left", fill="x", expand=True)
+                side="left", fill="x", expand=True, padx=theme.px(12, self.ctx.scale),
+                pady=theme.px(8, self.ctx.scale))
             toggle = Toggle(row, value=bool(provider.get("enabled")),
                             on_change=self._guard(
                                 lambda value, key=name: self.ctx.command("setProvider", {"name": key, "enabled": value})),
                             palette=self.ctx.palette, scale=self.ctx.scale)
-            toggle.pack(side="right")
+            toggle.pack(side="right", padx=(0, theme.px(12, self.ctx.scale)),
+                        pady=theme.px(8, self.ctx.scale))
             self.provider_rows[name] = toggle
         self._providers_signature = tuple((item.get("name"), item.get("label")) for item in providers)
 
