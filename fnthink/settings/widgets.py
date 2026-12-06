@@ -929,36 +929,29 @@ class InfoBar(tk.Frame):
 class Expander(tk.Frame):
     """A disclosure header and its body, drawn with the same card edge as the rest."""
 
+    HEIGHT = 46
+
     def __init__(self, master, title: str, palette: theme.Palette, fonts, scale: float = 1.0,
                  on_toggle=None):
         super().__init__(master, bg=palette.base)
         self.palette = palette
+        self.fonts = fonts
         self.scale = scale
         self._on_toggle = on_toggle
         self._open = True
         self._title = title
         self._hover = False
-        self.header = tk.Frame(self, bg=palette.surface, cursor="hand2", takefocus=True,
-                               highlightthickness=theme.px(1, scale),
-                               highlightbackground=palette.line, highlightcolor=palette.accent)
+        self.header = tk.Canvas(self, height=theme.px(self.HEIGHT, scale), bg=palette.base,
+                                highlightthickness=0, bd=0, takefocus=True, cursor="hand2")
         self.header.pack(fill="x")
-        self.title_label = tk.Label(self.header, text=title, anchor="w",
-                                    bg=palette.surface, fg=palette.text,
-                                    font=fonts["text"], cursor="hand2")
-        self.title_label.pack(side="left", padx=(theme.px(18, scale), 0),
-                              pady=theme.px(12, scale))
-        self.chevron = tk.Label(self.header, text="\u25be", anchor="e",
-                                bg=palette.surface, fg=palette.muted,
-                                font=fonts["text"], cursor="hand2")
-        self.chevron.pack(side="right", padx=(0, theme.px(18, scale)))
-        for widget in (self.header, self.title_label, self.chevron):
-            widget.bind("<Button-1>", self._clicked, add="+")
-            widget.bind("<Enter>", lambda _event: self._hover_in(), add="+")
-            widget.bind("<Leave>", lambda _event: self._hover_out(), add="+")
+        self.header.bind("<Configure>", lambda _event: self._paint(), add="+")
+        self.header.bind("<Button-1>", self._clicked, add="+")
         self.header.bind("<space>", self._clicked, add="+")
         self.header.bind("<Return>", self._clicked, add="+")
-        self.header.bind("<FocusIn>", lambda _event: self._focus(True), add="+")
-        self.header.bind("<FocusOut>", lambda _event: self._focus(False), add="+")
+        self.header.bind("<Enter>", lambda _event: self._hover_in(), add="+")
+        self.header.bind("<Leave>", lambda _event: self._hover_out(), add="+")
+        self.header.bind("<FocusIn>", lambda _event: self._paint(), add="+")
+        self.header.bind("<FocusOut>", lambda _event: self._paint(), add="+")
         self.body = tk.Frame(self, bg=palette.base)
         self.body.pack(fill="x", padx=theme.px(18, scale), pady=(theme.px(10, scale), 0))
 
@@ -968,29 +961,36 @@ class Expander(tk.Frame):
 
     def _hover_in(self) -> None:
         self._hover = True
-        self.header.configure(bg=self.palette.surface_hover)
-        self.title_label.configure(bg=self.palette.surface_hover)
-        self.chevron.configure(bg=self.palette.surface_hover)
+        self._paint()
 
     def _hover_out(self) -> None:
         self._hover = False
-        self.header.configure(bg=self.palette.surface)
-        self.title_label.configure(bg=self.palette.surface)
-        self.chevron.configure(bg=self.palette.surface)
+        self._paint()
 
-    def _focus(self, focused: bool) -> None:
-        self.header.configure(highlightbackground=self.palette.accent if focused
-                              else self.palette.line)
+    def _paint(self) -> None:
+        if not self.header.winfo_exists():
+            return
+        self.header.delete("all")
+        p, px = self.palette, lambda value: theme.px(value, self.scale)
+        width = max(px(120), self.header.winfo_width())
+        height = max(px(30), self.header.winfo_height())
+        focused = self.header.focus_get() is self.header
+        _rounded(self.header, px(1), px(1), width - px(1), height - px(1), px(9),
+                 fill=p.surface_hover if self._hover else p.surface,
+                 outline=p.accent if focused else p.line, width=px(1))
+        self.header.create_text(px(18), height / 2, text=self._title, anchor="w",
+                                font=self.fonts["text"], fill=p.text)
+        self.header.create_text(width - px(18), height / 2, text="\u25be" if self._open else "\u25b8",
+                                anchor="e", font=self.fonts["text"], fill=p.muted)
 
     def toggle(self) -> None:
         self._open = not self._open
         if self._open:
             self.body.pack(fill="x", padx=theme.px(18, self.scale),
                            pady=(theme.px(10, self.scale), 0))
-            self.chevron.configure(text="\u25be")
         else:
             self.body.pack_forget()
-            self.chevron.configure(text="\u25b8")
+        self._paint()
         if self._on_toggle is not None:
             self._on_toggle()
 
