@@ -39,13 +39,16 @@ class SettingsCatalogTests(unittest.TestCase):
 
     def test_settings_placeholders_render_in_every_language(self):
         values = {"level": "25%", "error": "Example failure", "version": "1.2.3", "page": "24",
-                  "preferences": "Basic preferences"}
+                  "preferences": "Basic preferences", "width": "2560", "height": "1600",
+                  "percent": "150", "value": "100"}
         expected_fields = {
             "settings.default_low": {"level"},
             "settings.error": {"error"},
             "settings.open_failed": {"preferences"},
             "settings.version": {"version"},
             "settings.iconify_page": {"page"},
+            "settings.ui_scale_hint": {"width", "height", "percent"},
+            "settings.ui_scale_system": {"value"},
         }
         for code, module in (("en", en), ("es", es), ("fr", fr), ("ja", ja), ("kk", kk),
                              ("pl", pl), ("pt", pt), ("ru", ru), ("uk", uk),
